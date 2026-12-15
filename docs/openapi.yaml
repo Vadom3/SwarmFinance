@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: SwarmFinance account, workspace and research API
-  version: 0.20.0
+  version: 0.21.0
   description: Use same-origin cookies. Read session first and send its current csrfToken with each POST, PATCH and DELETE. Refresh the token after a session change.
 paths:
   /api/monitoring/:
@@ -581,6 +581,46 @@ components:
               change_pct: { type: number }
               after_change_pct: { type: number }
               outcome: { $ref: '#/components/schemas/MovementOutcome' }
+    Comparison:
+      type: object
+      required: [minutes, criteria, lower, leader, reason, rows]
+      properties:
+        minutes: { type: integer, enum: [15, 60, 1440] }
+        category: { type: string, enum: [solana-ecosystem, solana-meme-coins] }
+        screened_at: { type: string, format: date-time }
+        screened: { type: integer }
+        eligible: { type: integer }
+        criteria:
+          type: array
+          items: { type: string, enum: [volume_24h, market_cap, volatility, liquidity, change_pct] }
+        lower:
+          type: array
+          description: Criteria where lower values are preferred.
+          items: { type: string }
+        leader: { type: [string, 'null'], description: CoinGecko ID of the unique leader }
+        reason: { type: string, enum: [ranked, tie, timing, missing] }
+        rows:
+          type: array
+          items:
+            type: object
+            required: [coin_id, name, symbol, source, rank]
+            properties:
+              coin_id: { type: string }
+              name: { type: string }
+              symbol: { type: string }
+              source: { type: string }
+              rank: { type: [integer, 'null'] }
+              start_ms: { type: [integer, 'null'] }
+              end_ms: { type: [integer, 'null'] }
+              last: { type: [number, 'null'] }
+              volume_24h: { type: [number, 'null'] }
+              market_cap: { type: [number, 'null'] }
+              volatility: { type: [number, 'null'] }
+              max_drawdown_pct: { type: [number, 'null'] }
+              change_pct: { type: [number, 'null'] }
+              liquidity: { type: [number, 'null'] }
+              pool_url: { type: [string, 'null'] }
+              pool_time: { type: [string, 'null'] }
     SpecialistReport:
       type: object
       oneOf:
@@ -612,6 +652,7 @@ components:
               type: array
               items: { type: string, enum: [coordinator, researcher, market, movement] }
             synthesis: { type: boolean }
+            comparison: { $ref: '#/components/schemas/Comparison' }
             charts: { $ref: '#/components/schemas/ChatCharts' }
             stage:
               type: string
@@ -653,7 +694,7 @@ components:
                 usd_market_cap: { type: number }
                 usd_24h_vol: { type: number }
                 usd_24h_change: { type: number }
-        error_code: { type: string, enum: ['', planning_failed, worker_timeout, provider, auth, model, quota, no_sources, search_failed, x_auth, x_query, x_credits, x_rate, x_failed, x_empty] }
+        error_code: { type: string, enum: ['', planning_failed, worker_timeout, provider, auth, model, quota, no_candidates, no_sources, search_failed, x_auth, x_query, x_credits, x_rate, x_failed, x_empty] }
         created: { type: string, format: date-time }
         started: { type: [string, 'null'], format: date-time }
         finished: { type: [string, 'null'], format: date-time }

@@ -30,7 +30,8 @@ def _send(host, path, headers, body):
                 raise ProviderError(code.get(response.status, "x_failed"))
             code = {401: "auth", 403: "auth", 404: "model", 429: "quota"}.get(response.status, "provider")
             raise ProviderError(code)
-        catalog = host in ("api.coingecko.com", "pro-api.coingecko.com") and path == "/api/v3/coins/list?include_platform=true"
+        catalog = host in ("api.coingecko.com", "pro-api.coingecko.com") and (
+            path == "/api/v3/coins/list?include_platform=true" or path.startswith("/api/v3/coins/markets?"))
         payload = json.loads(response.read(16_000_000 if catalog else 2_000_000))
         if not isinstance(payload, list if catalog else dict):
             raise ProviderError("x_failed" if host == "api.x.com" else "provider")

@@ -70,6 +70,12 @@ Keep agent orchestration independent of the chat presentation so that future cha
 
 Keep response actions separate from research execution so controls can evolve independently. Track individual attempts for a request. Stop applies to the active attempt and its delegated tasks. Late results from a stopped attempt must not overwrite a retry or appear as its answer.
 
+### Comparison and discovery
+
+The [screen](../backend/research/discovery.py) uses the [CoinGecko markets endpoint](https://docs.coingecko.com/reference/coins-markets) with USD, descending volume and either `solana-ecosystem` or `solana-meme-coins`. Cache each category for 60 seconds. Join the first 100 rows by active catalog ID, exclude missing or nonpositive volume and take up to five candidates. Keep named comparisons independent of this screen. Each specialist receives the same chart observations and ranking. Persist the [comparison table](../frontend/src/chat/ComparisonTable.tsx) with the final reply.
+
+Each ranked metric contributes the count of strictly better rows. The smallest total wins. Tied leaders, missing required data, fewer than two rows or endpoint differences above five minutes suppress a unique leader. Defaults favor higher 24-hour volume and market cap and lower realized volatility. Recognized requests can select these, price change or single-pool liquidity. Arrows capture the applied directions. Free-form constraints and numeric filters are not guaranteed. News informs qualitative risk discussion separately.
+
 ## Charts
 
 Keep the supported display ranges and chart type independent of the monitoring rule. Allow a future candlestick view to request open, high, low, and close data while reusing token selection, report history, and timestamped markers. Record the trigger separately from the token and report. Analyze Now uses the same sequential analyst as automatic detection. It does not create a conversation by itself.

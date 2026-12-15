@@ -3,6 +3,7 @@ import { useAttempt } from '../useAttempt'
 import { Button } from '../ui/controls'
 import { CitedText } from '../ui/CitedText'
 import { MarketEvidence } from '../MarketEvidence'
+import { ComparisonTable } from './ComparisonTable'
 
 type Props = {
   attempt: Attempt
@@ -27,7 +28,8 @@ function Answer({ author, result, t }: { author: string; result: AgentReply; t: 
     {result.snapshot && <a href="https://www.coingecko.com/en/coins/solana" target="_blank" rel="noreferrer">
       CoinGecko · SOL ${result.snapshot.usd} · {new Date(result.snapshot.as_of).toLocaleString(document.documentElement.lang)}
     </a>}
-    {result.charts?.map(chart => <div key={chart.source}>
+    {result.comparison && <ComparisonTable data={result.comparison} t={t} />}
+    {!result.comparison && result.charts?.map(chart => <div key={chart.source}>
       <a href={chart.source} target="_blank" rel="noreferrer">
         CoinGecko · {chart.symbol} · {t.ranges.split(',')[[15, 60, 1440].indexOf(chart.minutes)]}
         {' · $'}{price(chart.open)} → ${price(chart.last)} ({change(chart.change_pct)})
@@ -41,6 +43,7 @@ function Answer({ author, result, t }: { author: string; result: AgentReply; t: 
 }
 
 function failure(code: string | undefined, mode: Attempt['search_mode'], t: Labels) {
+  if (code === 'no_candidates') return t.noCandidates
   const xError = (['x_query', 'x_auth', 'x_credits', 'x_rate', 'x_empty', 'x_failed'] as const)
     .find(key => key === code)
   return xError ? t[xError] : code === 'no_sources' ? (mode === 'x' ? t.noPosts : t.noSources)

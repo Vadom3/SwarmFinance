@@ -6,6 +6,7 @@ from django.db.models import Q
 from django.db.models.functions import Lower
 
 from .catalog import MINT
+from .discovery import INTENT, KINDS
 from .models import SolanaAsset
 
 REFERENCE = re.compile(r"\$([^\s\[\](),;?!·]*)\[([a-zA-Z0-9_-]+)\]|\$([\w-]+)")
@@ -32,6 +33,14 @@ def resolve(text):
     text = re.sub(r"^@(?:Market Analyst|Price Movement Analyst|\S+)", "", text, flags=re.I)
     refs = list(REFERENCE.finditer(text))
     text = REFERENCE.sub(" ", text)
+    comparing = INTENT.search(text)
+    if comparing:
+        # A network qualifier should not add native SOL to the user's list.
+        text = re.sub(r"\b(?:on|in|на|в|у|екосистемі|sieci|na)\s+solana\b", " ", text, flags=re.I)
+        if KINDS.search(text):
+            text = re.sub(r"\bsolana(?=[ -]+(?:token|coin|meme|asset|ecosystem|crypto))", " ", text, flags=re.I)
+            text = re.sub(r"\b(?:token\w*|(?:meme)?coins?|токен\w*|(?:мем)?коїн\w*|монет\w*)\s+solana\b",
+                          " ", text, flags=re.I)
     mints = ADDRESS.findall(text)
     text = ADDRESS.sub(" ", text)
     words = WORD.findall(text)
@@ -87,6 +96,12 @@ def resolve(text):
         if word.lower() in IGNORE:
             index += 1
             continue
+        if comparing and (INTENT.fullmatch(word) or word.isdecimal() or word.lower() in {
+                "volume", "liquidity", "risk", "market", "cap", "memes", "meme", "coins", "memecoins",
+                "memecoin", "assets", "by", "best", "top", "growth", "low", "high", "tokeny",
+                "two", "three", "four", "five", "volatility", "lowest", "highest", "most", "only"}):
+            index += 1
+            continue
         alias = ALIASES.get(word.lower())
         size = 1
         matches = []
@@ -100,6 +115,8 @@ def resolve(text):
                        by_name[word.lower()] if word.lower() == "solana" else
                        by_symbol[word.upper()] or by_name[word.lower()])
         prefix = words[index - 1].lower() if index else ""
+        if comparing and not matches and re.fullmatch(r"[A-Z]{2,15}", word) and word not in {"DEX", "NFT", "USD"}:
+            return {"term": word, "choices": []}
         named = prefix in prefixes or (found and prefix in {"and", "і", "та", "i", "oraz"})
         if matches and (size > 1 or alias or word.isupper() or word.istitle() or named
                         or any(a.listed for a in matches) or len(words) == 1):

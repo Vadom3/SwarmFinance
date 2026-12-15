@@ -2,6 +2,8 @@
 import re
 from urllib.parse import urlsplit
 
+from .discovery import INTENT, KINDS
+
 MODES = ("auto", "web", "x", "off")
 SOCIAL = re.compile(r"\b(?:twitter\w*|tweets?|тві(?:т|тер)\w*|твиттер\w*|x\.com)\b|\b(?:on|in|на|у|в|z) x\b|\bfrom:@?\w+", re.I)
 NEWS = re.compile(
@@ -29,7 +31,7 @@ def resolve_mode(text, mode="auto"):
         return "off"
     if SOCIAL.search(text):
         return "x"
-    return "web" if NEWS.search(text) else "off"
+    return "web" if NEWS.search(text) or (INTENT.search(text) and KINDS.search(text)) else "off"
 
 
 def search_options(mode):

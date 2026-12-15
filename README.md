@@ -82,6 +82,12 @@ The browser can close. The process must stay running. Use `--once` for a single 
 
 With SOL, BONK and WIF together, the feed uses at most 1,440 CoinGecko requests per 24 hours at one poll per minute. [Detection rules](docs/architecture.md#background-analysis) cover timing and duplicates. Run `.\.venv\Scripts\python.exe backend/manage.py test research.test_detection` for an offline replay.
 
+### Compare and discover tokens
+
+Ask **Compare BONK and WIF over 1 hour by liquidity** or **Find five promising Solana meme coins**. Use `$` for ambiguous symbols. Named comparisons include assets outside Charts. Without names, discovery selects up to five active catalog matches by 24-hour volume from the first 100 category results. The general category can include stablecoins and wrapped assets.
+
+The table shows measured windows, sources, prices, returns, volume, capitalization, pool liquidity and risk. Arrows mark ranked columns and preferred directions. A dash means unavailable. A leader describes only this sample and cannot predict returns. [Ranking details](docs/architecture.md#comparison-and-discovery)
+
 ### Search in Chat
 
 The selector below the composer applies to each message until changed or the workspace reloads. **Auto** uses English, Ukrainian and Polish keywords for news, sources and events. Greetings and simple SOL price requests normally skip search. **Web** requests a search even if the wording has no keyword. **Off** disables web search while keeping CoinGecko snapshots. **X** uses direct recent search when configured, otherwise it searches the public web for indexed X posts.

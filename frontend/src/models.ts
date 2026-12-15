@@ -23,7 +23,24 @@ export type MarketMetrics = {
     liquidity_usd: number; volume_usd: number | null; buys: number | null; sells: number | null
   } | null
 }
+export type Criterion = 'volume_24h' | 'market_cap' | 'liquidity' | 'volatility' | 'change_pct'
+export type Comparison = {
+  minutes: number
+  criteria: Criterion[]
+  lower: Criterion[]
+  category?: 'solana-ecosystem' | 'solana-meme-coins'
+  screened?: number
+  eligible?: number
+  leader: string | null
+  reason: 'ranked' | 'missing' | 'timing' | 'tie'
+  rows: (Record<Criterion, number | null> & {
+    symbol: string; coin_id: string; name: string; source: string; rank: number | null
+    start_ms: number | null; end_ms: number | null; last: number | null; max_drawdown_pct: number | null
+    pool_url: string | null; pool_time: string | null
+  })[]
+}
 export type AgentReply = {
+  comparison?: Comparison
   answer?: string
   model?: string
   error_code?: string

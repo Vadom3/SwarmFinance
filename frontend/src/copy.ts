@@ -1,6 +1,12 @@
 export const copy = {
   en: {
     feedTitle: "Price monitoring",
+    compareTitle: "Token comparison", screened: "Screened", eligible: "Catalog matches",
+    sample: "Shortlist by 24h volume", leader: "Metric leader", comparePrice: "Price",
+    compareRule: "Equal weight per metric · ↓ lower is better · ↑ higher is better",
+    compareGap: "No ranking · Insufficient data", compareTie: "No single leader · Tie",
+    compareClock: "No ranking · Time windows differ", observed: "Observed",
+    noCandidates: "No active matches. Try specifying tokens with $.",
     feedOn: "Monitoring on",
     feedPaused: "Preference saved · Service paused",
     feedScope: "My account · All listed tokens",
@@ -174,6 +180,12 @@ export const copy = {
   },
   uk: {
     feedTitle: "Моніторинг цін",
+    compareTitle: "Порівняння токенів", screened: "Перевірено", eligible: "Збігів у каталозі",
+    sample: "Відбір за обсягом за 24 год", leader: "Лідер за показниками", comparePrice: "Ціна",
+    compareRule: "Рівна вага місць за показниками · ↓ менше краще · ↑ більше краще",
+    compareGap: "Без рейтингу · Недостатньо даних", compareTie: "Однаковий результат · Єдиного лідера немає",
+    compareClock: "Без рейтингу · Часові вікна різняться", observed: "Час спостереження",
+    noCandidates: "Активних збігів немає. Вкажи токени через $.",
     feedOn: "Моніторинг увімкнено",
     feedPaused: "Вибір збережено · Сервіс призупинено",
     feedScope: "Мій акаунт · Усі токени зі списку",
@@ -347,6 +359,12 @@ export const copy = {
   },
   pl: {
     feedTitle: "Monitorowanie cen",
+    compareTitle: "Porównanie tokenów", screened: "Sprawdzono", eligible: "W katalogu",
+    sample: "Wybór według wolumenu 24 h", leader: "Lider według wskaźników", comparePrice: "Cena",
+    compareRule: "Równa waga pozycji · ↓ mniej znaczy lepiej · ↑ więcej znaczy lepiej",
+    compareGap: "Brak rankingu · Za mało danych", compareTie: "Remis · Brak jednego lidera",
+    compareClock: "Brak rankingu · Różne przedziały czasu", observed: "Czas obserwacji",
+    noCandidates: "Brak aktywnych wyników. Wskaż tokeny za pomocą $.",
     feedOn: "Monitorowanie włączone",
     feedPaused: "Zapisano wybór · Usługa wstrzymana",
     feedScope: "Moje konto · Wszystkie tokeny z listy",

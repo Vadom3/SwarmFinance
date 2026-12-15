@@ -26,6 +26,17 @@
 .agent-answer a, .research-status button { color: var(--mint); font-size: 14px; text-decoration: underline; }
 .agent-answer a { display: block; margin-top: 12px; }
 .agent-answer .citation { display: inline; margin: 0 3px; font-weight: 650; }
+.messages .agent-answer:has(.comparison) { width: 100%; max-width: 100%; min-width: 0; }
+.comparison { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin-top: 16px; }
+.comparison b, .comparison em { color: var(--mint); font-style: normal; }
+.comparison small { display: block; color: var(--muted); line-height: 1.5; }
+.comparison a { margin: 0; }
+.comparisonScroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; }
+.comparison table { width: 100%; border-spacing: 0; font-size: 14px; background: #0c2036; font-variant-numeric: tabular-nums; }
+.comparison th, .comparison td { text-align: right; padding: 9px; border-bottom: 1px solid var(--line); }
+.comparison th:first-child { position: sticky; left: 0; background: #122a42; text-align: left; min-width: 104px; }
+.comparison td { white-space: nowrap; }
+.comparison th small { font-weight: 400; }
 .sources { margin-top: 14px; }
 .sources a { border: 1px solid #37536a; background: #10283f; border-radius: 12px; padding: 10px 12px; margin-top: 6px; color: white; text-decoration: none; }
 .sources a:hover { border-color: var(--mint); }
@@ -192,6 +203,13 @@
   dialog.sheet { margin: auto 0 0; width: 100%; max-width: 100%; border-radius: 22px 22px 0 0; padding: 18px 18px calc(24px + env(safe-area-inset-bottom)); }
   .messages { padding: 10px; }
   .messages article { max-width: 100%; font-size: 14px; }
+  .messages .agent-answer:has(.comparison) { padding-inline: 8px; }
+  .comparison table { font-size: 12px; }
+  .comparison th, .comparison td { padding: 7px 4px; }
+  .comparison th:first-child { min-width: 74px; }
+  .comparison th:not(:first-child) { min-width: 92px; }
+  .comparison a { font-size: 12px; }
+  .comparison td small { white-space: normal; }
   .examples button { width: 100%; }
   .conversation { height: clamp(330px, 54dvh, 520px); }
   .toolbar { padding: 4px 6px; }

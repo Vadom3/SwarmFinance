@@ -180,7 +180,10 @@ test('personal chat, history, agent name and profile persist', async ({ page }, 
     "patch('research.worker.load_context').start(); " +
     "chart=dict(symbol='BONK',minutes=15,open=.000012,last=.0000125,change_pct=4.167,end_ms=1797200000000," +
     "source='https://www.coingecko.com/en/coins/bonk',marked_step=dict(change_pct=18.182,outcome='partial')); " +
-    "patch('research.worker.reply', side_effect=lambda ctx, role, *args, **kw: dict(answer=role+' findings',charts=[chart])).start(); run_once()"
+    "from research.discovery import comparison; from research.models import SolanaAsset; " +
+    "assets=list(SolanaAsset.objects.filter(pk__in=['bonk','dogwifcoin'])); " +
+    "table=comparison('Compare by volume', assets, [dict(chart,coin_id=a.pk,start_ms=1797199100000,volume_24h=1000+i) for i,a in enumerate(assets)],15); " +
+    "patch('research.worker.reply', side_effect=lambda ctx, role, *args, **kw: dict(answer=role+' findings',charts=[chart],comparison=table if role=='coordinator' else None)).start(); run_once()"
   execFileSync(python, ['../backend/manage.py', 'shell', '-c', teamStub], {
     env: { ...process.env, DJANGO_DEBUG: '1', SQLITE_FILENAME: 'browser-test.sqlite3', OPENAI_API_KEY: '', COINGECKO_API_KEY: '' },
     timeout: 15000,
@@ -189,10 +192,20 @@ test('personal chat, history, agent name and profile persist', async ({ page }, 
   await expect(page.locator('.agent-answer').filter({ hasText: 'researcher findings' })).toContainText('Nova')
   await expect(page.getByRole('log')).toContainText('market findings')
   await expect(page.getByRole('log')).toContainText('The move partly retraced')
+  await expect(page.getByRole('table')).toContainText('BONK')
+  await expect(page.getByRole('table')).toContainText('WIF')
+  await expect(page.locator('.comparison')).toContainText('Metric leader')
+  await page.setViewportSize({ width: 360, height: 780 })
+  await expect(page.getByRole('table')).toBeVisible()
+  expect(await page.locator('.messages').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
+  expect(await page.locator('.comparisonScroll').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
+  await page.locator('.comparisonScroll').screenshot({ path: info.outputPath('compare.png') })
   await page.reload()
   await button('Chat history').click()
   await button('@Nova SOL news').click()
   await expect(page.locator('.agent-answer')).toHaveCount(4)
+  await expect(page.getByRole('table')).toHaveCount(1)
+  await page.setViewportSize({ width: 1280, height: 900 })
   await button('New chat').click()
   await expect(page.getByRole('log')).not.toContainText('Follow up')
   await button('Chat history').click()
