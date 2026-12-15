@@ -1,0 +1,465 @@
+openapi: 3.1.0
+info:
+  title: SwarmFinance account, workspace and research API
+  version: 0.8.0
+  description: Use same-origin cookies. Read session first and send its current csrfToken with each POST, PATCH and DELETE. Refresh the token after a session change.
+paths:
+  /api/charts/{symbol}/{minutes}/:
+    parameters:
+      - { name: symbol, in: path, required: true, schema: { type: string, enum: [SOL, BONK, WIF] } }
+      - { name: minutes, in: path, required: true, schema: { type: integer, enum: [15, 60, 1440] } }
+    get:
+      operationId: readChart
+      security: [{ sessionCookie: [] }]
+      responses:
+        '200':
+          description: Timestamped USD observations and latest report for the account language
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Chart' }
+        '403': { description: Invalid session }
+        '404': { description: Unsupported symbol or period }
+        '503': { description: No reliable chart available }
+    post:
+      operationId: analyzeChart
+      description: Queue analysis of the current observation, reuse its report or retry a failed analysis.
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      responses:
+        '200':
+          description: Chart and current report status
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Chart' }
+        '403': { description: Invalid session or CSRF token }
+        '404': { description: Unsupported symbol or period }
+        '503': { description: No reliable chart available }
+  /api/research/{id}/:
+    get:
+      operationId: readResearchAttempt
+      description: Read the status and reply for a saved question. Prepared identifies a legacy plan without a reply.
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200':
+          description: Current attempt for a question owned by this session
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Attempt' }
+        '403': { description: Invalid session }
+        '404': { description: Missing attempt or different owner }
+  /api/auth/session/:
+    get:
+      operationId: readSession
+      responses:
+        '200': { $ref: '#/components/responses/Session' }
+  /api/auth/register/:
+    post:
+      operationId: register
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      requestBody: { $ref: '#/components/requestBodies/Credentials' }
+      responses:
+        '201': { $ref: '#/components/responses/Session' }
+        '400': { description: Invalid or duplicate username or invalid password }
+        '403': { description: Missing or invalid CSRF token }
+  /api/auth/login/:
+    post:
+      operationId: login
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      requestBody: { $ref: '#/components/requestBodies/Credentials' }
+      responses:
+        '200': { $ref: '#/components/responses/Session' }
+        '400': { description: Invalid credentials }
+        '403': { description: Missing or invalid CSRF token }
+  /api/auth/logout/:
+    post:
+      operationId: logout
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      responses:
+        '200': { $ref: '#/components/responses/Session' }
+        '403': { description: Invalid session or CSRF token }
+  /api/profile/:
+    get:
+      operationId: readProfile
+      security: [{ sessionCookie: [] }]
+      responses:
+        '200':
+          description: Profile
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Profile' }
+        '403': { description: Invalid session or CSRF token }
+    patch:
+      operationId: updateProfile
+      security: [{ sessionCookie: [] }]
+      parameters: [{ $ref: '#/components/parameters/Csrf' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Profile' }
+      responses:
+        '200':
+          description: Profile
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Profile' }
+        '400': { description: Invalid input }
+        '403': { description: Invalid session or CSRF token }
+  /api/profile/password/:
+    post:
+      operationId: changePassword
+      security: [{ sessionCookie: [] }]
+      parameters: [{ $ref: '#/components/parameters/Csrf' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Password' }
+      responses:
+        '204':
+          description: Completed
+        '400': { description: Invalid input }
+        '403': { description: Invalid session or CSRF token }
+  /api/chats/:
+    get:
+      operationId: listChats
+      security: [{ sessionCookie: [] }]
+      responses:
+        '200':
+          description: History
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/History' }
+        '403': { description: Invalid session or CSRF token }
+    post:
+      operationId: createChat
+      security: [{ sessionCookie: [] }]
+      parameters: [{ $ref: '#/components/parameters/Csrf' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Question' }
+      responses:
+        '201':
+          description: Thread
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Thread' }
+        '400': { description: Invalid input }
+        '403': { description: Invalid session or CSRF token }
+  /api/chats/{id}/:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer } }
+    get:
+      operationId: readChat
+      security: [{ sessionCookie: [] }]
+      responses:
+        '200':
+          description: Thread
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Thread' }
+        '403': { description: Invalid session or CSRF token }
+        '404': { description: No matching chat in this account }
+    patch:
+      operationId: pinChat
+      security: [{ sessionCookie: [] }]
+      parameters: [{ $ref: '#/components/parameters/Csrf' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Pin' }
+      responses:
+        '200':
+          description: Chat
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Chat' }
+        '400': { description: Invalid input }
+        '403': { description: Invalid session or CSRF token }
+        '404': { description: No matching chat in this account }
+    delete:
+      operationId: deleteChat
+      security: [{ sessionCookie: [] }]
+      parameters: [{ $ref: '#/components/parameters/Csrf' }]
+      responses:
+        '204':
+          description: Completed
+        '403': { description: Invalid session or CSRF token }
+        '404': { description: No matching chat in this account }
+  /api/chats/{id}/messages/:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer } }
+    post:
+      operationId: appendMessage
+      security: [{ sessionCookie: [] }]
+      parameters: [{ $ref: '#/components/parameters/Csrf' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Question' }
+      responses:
+        '201':
+          description: Appended
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Appended' }
+        '400': { description: Invalid input }
+        '403': { description: Invalid session or CSRF token }
+        '404': { description: No matching chat in this account }
+components:
+  schemas:
+    Chart:
+      type: object
+      required: [points, source, summary, report]
+      properties:
+        source: { type: string, format: uri }
+        points:
+          type: array
+          minItems: 2
+          items:
+            type: array
+            description: Unix milliseconds followed by USD price
+            minItems: 2
+            maxItems: 2
+            prefixItems: [{ type: integer }, { type: number }]
+        summary:
+          type: object
+          properties:
+            symbol: { type: string }
+            minutes: { type: integer }
+            start_ms: { type: integer }
+            end_ms: { type: integer }
+            open: { type: number }
+            last: { type: number }
+            high: { type: number }
+            low: { type: number }
+            change_pct: { type: number }
+            change_24h_pct: { type: [number, 'null'] }
+            volume_24h: { type: [number, 'null'] }
+            market_cap: { type: [number, 'null'] }
+            move:
+              type: object
+              properties:
+                from_ms: { type: integer }
+                to_ms: { type: integer }
+                change_pct: { type: number }
+                after_change_pct: { type: number }
+                outcome: { $ref: '#/components/schemas/MovementOutcome' }
+        report:
+          type: [object, 'null']
+          properties:
+            status: { type: string, enum: [queued, running, answered, failed] }
+            observed_ms: { type: integer }
+            answer: { type: string }
+    Profile:
+      type: object
+      properties:
+        language: { type: string, enum: [en, uk, pl] }
+        avatar: { type: integer, minimum: 0, maximum: 4, description: Zero clears the avatar }
+        names:
+          type: object
+          description: Replaces all personalized names
+          propertyNames: { enum: [coordinator, researcher, market, movement] }
+          additionalProperties: { type: string, minLength: 1, maxLength: 30 }
+    Password:
+      type: object
+      required: [old_password, new_password1, new_password2]
+      properties:
+        old_password: { type: string, format: password, maxLength: 1024 }
+        new_password1: { type: string, format: password, maxLength: 1024 }
+        new_password2: { type: string, format: password, maxLength: 1024 }
+    Pin:
+      type: object
+      required: [pinned]
+      properties:
+        pinned: { type: boolean }
+    Chat:
+      type: object
+      properties:
+        id: { type: integer }
+        title: { type: string, maxLength: 60 }
+        updated: { type: string, format: date-time }
+        pinned: { type: boolean }
+    History:
+      type: array
+      items: { $ref: '#/components/schemas/Chat' }
+    MovementOutcome:
+      type: string
+      enum: [pending, unchanged, continued, reversed, partial]
+    ChatCharts:
+      type: array
+      items:
+        type: object
+        description: CoinGecko USD chart summary with the largest step and optional marker verification.
+        properties:
+          symbol: { type: string, enum: [SOL, BONK, WIF] }
+          minutes: { type: integer, enum: [15, 60, 1440] }
+          source: { type: string, format: uri }
+          start_utc: { type: string, format: date-time }
+          end_utc: { type: string, format: date-time }
+          end_ms: { type: integer }
+          open: { type: number }
+          last: { type: number }
+          change_pct: { type: number }
+          largest_step: { $ref: '#/components/schemas/Chart/properties/summary/properties/move' }
+          marked_step:
+            type: [object, 'null']
+            description: Absent without a marker. Null when the requested endpoints could not be verified.
+            properties:
+              start_utc: { type: string, format: date-time }
+              end_utc: { type: string, format: date-time }
+              open: { type: number }
+              last: { type: number }
+              change_pct: { type: number }
+              after_change_pct: { type: number }
+              outcome: { $ref: '#/components/schemas/MovementOutcome' }
+    SpecialistReport:
+      type: object
+      oneOf:
+        - required: [answer]
+        - required: [error_code]
+      properties:
+        answer: { type: string }
+        error_code: { type: string }
+        model: { type: string }
+        search_provider: { $ref: '#/components/schemas/Attempt/properties/result/properties/search_provider' }
+        sources: { $ref: '#/components/schemas/Attempt/properties/result/properties/sources' }
+        citations: { $ref: '#/components/schemas/Attempt/properties/result/properties/citations' }
+        snapshot: { $ref: '#/components/schemas/Attempt/properties/result/properties/snapshot' }
+        charts: { $ref: '#/components/schemas/ChatCharts' }
+    Attempt:
+      type: object
+      required: [id, question_id, number, search_mode, status, result, error_code, created, started, finished]
+      properties:
+        id: { type: integer }
+        question_id: { type: integer }
+        search_mode: { type: string, enum: [web, x, 'off'], description: Resolved mode for this attempt }
+        number: { type: integer, minimum: 1 }
+        status: { type: string, enum: [queued, running, prepared, answered, failed] }
+        result:
+          type: [object, 'null']
+          required: [agents, synthesis]
+          properties:
+            agents:
+              type: array
+              items: { type: string, enum: [coordinator, researcher, market, movement] }
+            synthesis: { type: boolean }
+            charts: { $ref: '#/components/schemas/ChatCharts' }
+            stage:
+              type: string
+              enum: [researching, synthesizing, complete]
+              description: Last team stage reached. Attempt status determines success or failure.
+            reports:
+              type: object
+              description: Team results appear individually in completion order and survive synthesis failure.
+              properties:
+                market: { $ref: '#/components/schemas/SpecialistReport' }
+                researcher: { $ref: '#/components/schemas/SpecialistReport' }
+            answer: { type: string }
+            search_provider: { type: string, enum: [web, x_api, x_web, 'off'] }
+            sources:
+              type: array
+              items:
+                type: object
+                required: [url, title]
+                properties:
+                  url: { type: string, format: uri }
+                  title: { type: string }
+                  published_at: { type: string, format: date-time, description: Publication time from X for direct post results }
+            citations:
+              type: array
+              items:
+                type: object
+                required: [at, source]
+                properties:
+                  at: { type: integer, minimum: 0, description: Unicode code-point offset in the answer }
+                  source: { type: integer, minimum: 0, description: Zero-based index into sources }
+            model: { type: string }
+            snapshot:
+              type: [object, 'null']
+              properties:
+                as_of: { type: string, format: date-time }
+                source: { type: string }
+                asset: { type: string }
+                usd: { type: number }
+                usd_market_cap: { type: number }
+                usd_24h_vol: { type: number }
+                usd_24h_change: { type: number }
+        error_code: { type: string, enum: ['', planning_failed, worker_timeout, provider, auth, model, quota, no_sources, search_failed, x_auth, x_query, x_credits, x_rate, x_failed, x_empty] }
+        created: { type: string, format: date-time }
+        started: { type: [string, 'null'], format: date-time }
+        finished: { type: [string, 'null'], format: date-time }
+    Question:
+      type: object
+      description: Submitting a question saves it and queues a reply in the same transaction.
+      required: [text]
+      properties:
+        attempt:
+          readOnly: true
+          description: Latest attempt, or null for questions saved before planning was introduced.
+          oneOf:
+            - $ref: '#/components/schemas/Attempt'
+            - type: 'null'
+        text: { type: string, minLength: 1, maxLength: 4000 }
+        target: { type: string, enum: [coordinator, researcher, market, movement], default: coordinator }
+        search_mode: { type: string, enum: [auto, web, x, 'off'], default: auto, writeOnly: true }
+        id: { type: integer, readOnly: true }
+        created: { type: string, format: date-time, readOnly: true }
+    Thread:
+      allOf:
+        - $ref: '#/components/schemas/Chat'
+        - type: object
+          properties:
+            messages:
+              type: array
+              items: { $ref: '#/components/schemas/Question' }
+    Appended:
+      type: object
+      properties:
+        chat: { $ref: '#/components/schemas/Chat' }
+        message: { $ref: '#/components/schemas/Question' }
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: sessionid
+  parameters:
+    Csrf:
+      name: X-CSRFToken
+      in: header
+      required: true
+      schema: { type: string }
+  requestBodies:
+    Credentials:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [username, password]
+            properties:
+              username: { type: string, maxLength: 150 }
+              password: { type: string, format: password, maxLength: 1024, writeOnly: true }
+  responses:
+    Session:
+      description: Current session, with a null username for anonymous users
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [username, csrfToken]
+            properties:
+              username: { type: [string, 'null'] }
+              csrfToken: { type: string }

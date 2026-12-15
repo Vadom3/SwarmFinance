@@ -1,0 +1,28 @@
+"""Fixed-origin JSON requests with sanitized provider errors."""
+import json
+from http.client import HTTPException, HTTPSConnection
+
+
+class ProviderError(Exception):
+    pass
+
+
+def request_json(host, path, headers, body=None):
+    connection = HTTPSConnection(host, timeout=50 if body else 8)
+    try:
+        connection.request("POST" if body else "GET", path, body=body, headers=headers)
+        response = connection.getresponse()
+        if response.status != 200:
+            if host == "api.x.com":
+                code = {400: "x_query", 401: "x_auth", 402: "x_credits", 403: "x_auth", 429: "x_rate"}
+                raise ProviderError(code.get(response.status, "x_failed"))
+            code = {401: "auth", 403: "auth", 404: "model", 429: "quota"}.get(response.status, "provider")
+            raise ProviderError(code)
+        payload = json.loads(response.read(2_000_000))
+        if not isinstance(payload, dict):
+            raise ProviderError("x_failed" if host == "api.x.com" else "provider")
+        return payload
+    except (HTTPException, OSError, ValueError, RecursionError) as exc:
+        raise ProviderError("x_failed" if host == "api.x.com" else "provider") from exc
+    finally:
+        connection.close()

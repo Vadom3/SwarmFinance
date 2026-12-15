@@ -8,29 +8,89 @@ This planning-stage description is for contributors designing the MVP and review
 | --- | --- |
 | Chat user | Ask questions and clarify them during research. Understand how sources and assumptions support the answer. |
 | Project contributors | Run specialists concurrently, manage chat state, keep database writes reliable, and reuse the research workflow as the interface evolves. |
-| Demo reviewers | Observe both demo scenarios and see how CoinGecko and Solana data inform the results. |
+| Chart users and administrators | Explore reports and discuss events. Administrators maintain the shared token list. |
+| Demo reviewers | Observe two chat scenarios and the chart workflow and see how CoinGecko and Solana data inform the results. |
 
 ## System context and responsibilities
 
-The user interacts with one shared chat. The application obtains web evidence, CoinGecko market data, and Solana on-chain evidence, and uses an AI model to support agent work. The exact model, web research service, and Solana data provider are open decisions.
+One responsive website provides shared chat and chart event windows. CoinGecko supplies both market data and Solana on-chain evidence. Keep network-specific asset identification and data access separate from agent coordination so new networks can be added later. Keep the research workflow reusable for the planned Warm Control integration.
 
 | Layer | Selected technology | MVP responsibility |
 | --- | --- | --- |
-| Frontend | React | Present the conversation, agent questions, run progress, and cited answers. |
-| Backend | Django | Own conversation state and coordinate research runs, agent work, and external data access. |
+| Frontend | React, TypeScript, Vite, Tailwind CSS, Lightweight Charts | Provide mobile-first responsive chat, progress, charts, and event conversations with desktop support. |
+| Backend | Django, Django REST Framework | Accept commands over REST and deliver live updates through server-sent events (SSE). |
+| Agent execution | Modular Python core and a separate Django worker | Coordinate specialist tasks and process background research. |
 | Persistence | SQLite | Store application records such as conversations, messages, and research run state for the MVP. |
 | Market data | CoinGecko API | Supply market observations and historical data for analysis and charts. |
-| On-chain data | Solana ecosystem | Supply on-chain evidence. Select metrics and choose RPC or indexed data based on the demo needs. |
+| On-chain data | CoinGecko Onchain API | Retrieve Solana token and pool observations for research. |
 
-See the [stack decision](adr/0001-mvp-technology-stack.md) and the official references for [React](https://react.dev/learn), [Django database support](https://docs.djangoproject.com/en/dev/ref/databases/), [CoinGecko](https://docs.coingecko.com/), and [Solana RPC](https://solana.com/developers/docs/rpc).
+See the [base stack](adr/0001-mvp-technology-stack.md) and [runtime and data decisions](adr/0002-runtime-and-data.md).
+
+## Reusable frontend components
+
+The [React entry point](../frontend/src/main.tsx) owns session state. [Workspace](../frontend/src/Workspace.tsx) connects navigation, the active screen, dialogs and the shared draft. [useWorkspace](../frontend/src/useWorkspace.ts) handles authenticated requests and account data. Pass values and callbacks to views so they can be rendered without a running API.
+
+| Need | Reuse |
+| --- | --- |
+| Buttons, labeled fields, password adornments, single selection | [Controls](../frontend/src/ui/controls.tsx). Buttons default to a non-submitting action. Set the submit type explicitly. |
+| Dialogs, mobile sheets and confirmation | [Modal and ConfirmDialog](../frontend/src/ui/Modal.tsx). Mount while open. Escape dismisses the active layer and restores focus. |
+| Loading, errors and identity | [Feedback](../frontend/src/ui/Feedback.tsx) and [brand and robot portraits](../frontend/src/ui/identity.tsx) |
+| Chat, messages and draft editing | [Conversation and Message](../frontend/src/chat/Conversation.tsx), [Composer](../frontend/src/chat/Composer.tsx), [agents](../frontend/src/chat/Agents.tsx) and [history](../frontend/src/chat/History.tsx) |
+| Charts | [useChart](../frontend/src/useChart.ts) refreshes the selected window every minute and polls queued reports every 2.5 seconds. [LinePlot](../frontend/src/ui/LinePlot.tsx) preserves actual timestamp spacing. |
+
+Keep shared controls independent of account state and feature imports. Compose feature-specific behavior in screens. For example, an event chat can give Composer its own draft and send callback without inheriting main chat storage. Run the [UI checks](../frontend/tests/ui-modules.test.mjs) and browser scenarios described in the [README](../README.md#verification) after changes.
+
+## Research sources
+
+The [provider configuration](../backend/research/providers.py) reads server-only settings. The [access command](../backend/research/management/commands/check_providers.py) checks local configuration by default. Live probes use fixed HTTPS destinations and header authentication. See the [setup instructions](../README.md#research-access).
+
+The project owner reports CoinGecko access through 31 December 2026. Verify endpoint access and limits before relying on a feed. [CoinGecko News](https://docs.coingecko.com/reference/news) is a candidate for article discovery. [OpenAI web search](https://developers.openai.com/api/docs/guides/tools-web-search) supplies current web evidence in Chat. Use an X marker only for a verified direct post. Keep an article's own attribution when it discusses a post. See [X search setup](../README.md#x-search-setup).
+
+The [search module](../backend/research/search.py) resolves the per-message mode before queuing. Search requests require a completed tool call and at least one usable URL annotation. The server stores plain text, unique links and Unicode code-point offsets for [inline citations](../frontend/src/ui/CitedText.tsx). A citation shows provenance and does not establish reliability. With a token, [X Recent Search](../backend/research/x_search.py) resolves post IDs and authors. GPT-4o mini returns summaries with numeric source indices. The server validates the indices and constructs links from X metadata. Without a token, the worker accepts only direct post URLs from web search.
 
 ## Research workflow
 
-1. The user submits a question in the shared chat. The Coordinator starts a run and assigns work.
+**Charts.** The [chart service](../backend/research/charts.py) caches one [CoinGecko market chart](https://docs.coingecko.com/reference/coins-id-market-chart) per asset and server process for 60 seconds. It slices windows relative to the newest sample, rejects prices over 15 minutes old and gaps over 12 minutes, and computes returns from observed endpoints. The 24-hour return uses the full day series. The shared worker alternates chat and manual chart jobs. Chart jobs persist public statistics and a language-specific report without user messages. Failed jobs require an explicit retry. The marker identifies an observed movement. News attribution and unattended monitoring remain planned.
+
+**Chat.** Saving a question creates a numbered [attempt](../backend/research/models.py) in the same transaction. The database permits one active attempt per question. Status access follows the question's chat owner. A [worker](../backend/research/worker.py) claims the oldest queued item with a conditional update and plans outside the write transaction. The [reply service](../backend/research/replies.py) loads chat context once. Direct specialist questions and basic greetings get one reply. For team questions, a fixed plan starts the Market Analyst and Researcher concurrently in two threads without database access. Only the Researcher receives the selected search mode.
+
+The [evidence module](../backend/research/evidence.py) shares SOL, BONK and WIF chart summaries across the team. The default window is one day, with 15-minute and one-hour selections. A marker draft carries UTC endpoints. The server recomputes its return from matching samples and compares the last price to both endpoints to classify continuation or retracement. A missing match yields a null marked step. Auto search recognizes movement questions in all three languages. Explicit Off still disables web access. Simple SOL quotes and missing SOL charts can use a [CoinGecko snapshot](https://docs.coingecko.com/reference/simple-price).
+
+Only the worker thread writes progress while the attempt is running. It saves each specialist report or error as it arrives, then asks the Coordinator to synthesize available findings. Both failures skip synthesis. A failed synthesis preserves the reports. The final message carries the original source list and market snapshot. Inline citation offsets stay with the original report. It marks runs older than five minutes as failed on the next queue scan. Deleting the chat removes its attempts. Chat polls active attempts up to 90 times per active status, then offers a manual refresh. History restores the latest state. Legacy prepared plans are never resubmitted automatically. Legacy results without specialist reports keep their original presentation.
+
+**Target workflow**
+
+1. The Coordinator leads team research by default. Resolve `@` recipients to stable agent identities across account renames and language changes. Resolve `$` tokens against the admin list using the selected asset identity. Ask for clarification if a ticker matches multiple assets. Pass both selections and conversation context to the requested agent.
 2. The Researcher and Market Analyst run concurrently when their tasks are independent. Clarifying questions and user replies are associated with the active conversation and run.
 3. The Coordinator reviews the evidence and gaps, requests more research if needed, and publishes one cited response.
 
 Keep agent orchestration independent of the chat presentation so that future changes to how users address agents can reuse the same workflow. Keep externally fetched evidence associated with its source and observation time.
+
+Keep response actions separate from research execution so controls can evolve independently. Track individual attempts for a request. Stop applies to the active attempt and its delegated tasks. Late results from a stopped attempt must not overwrite a retry or appear as its answer.
+
+## Charts
+
+Keep the supported display ranges and chart type independent of the monitoring rule. Allow a future candlestick view to request open, high, low, and close data while reusing token selection, report history, and timestamped markers. Record the trigger separately from the token and report. Analyze Now uses the same sequential analyst as automatic detection. It does not create a conversation by itself.
+
+Allow multiple private conversations to reference one chart event and its report. Opening a marker starts with empty message history. Save the thread in the account's Chat history once the user asks a question. Reopening a saved thread by its history entry restores its messages. Keep source records distinct when grouping their markers.
+
+## Background analysis
+
+Use one shared detection rule for the MVP. Evaluate price changes over 15 minutes using market data before invoking the AI analyst. Keep the window and threshold in the detection rule so later changes, including per-token rules, can reuse the same queue and report generation logic. The observation frequency is independent of the measurement window.
+
+Keep detection of significant price moves independent of report generation so a busy analyst can retain pending events. Scope each analysis to a token and a distinct move. Track progress and report history per run, and avoid scheduling the same move twice. Event questions carry the selected token, event, and report into the conversation.
+
+Limit background analysis to one active token in the MVP. Keep this limit separate from the analysis logic so future versions can process multiple tokens concurrently with the same report format and UI. The two chat specialists can still run concurrently under MVP-02.
+
+## Accounts and operations
+
+The Django workspace app stores one profile per account and one owner per chat. Message targets use stable role keys. The client loads summaries for local search and requests messages when a chat opens. Creation and first message insertion share a transaction. Deleting a chat cascades to its messages. The [API contract](openapi.yaml) describes session and CSRF requirements.
+
+Use username and password authentication. Scope all conversation access to the signed-in account, including messages attached to shared chart reports. Keep wallet connections optional and independent of sign-in. Restrict Django Admin operations to authorized administrators.
+
+Keep chat titles, pin state, and dates available for account-scoped history and search. Keep the initial title convention independent of search and display so later naming options can reuse them. Apply the account language to presentation and new answers. Use stable agent identities across translations and preserve source data when localizing a shared report.
+
+Track API usage separately from quota enforcement. Allow future usage policies to apply to research requests without embedding daily limits in each agent. Manual background requests follow the same sequential processing rule as automatically detected moves.
 
 ## Persistence and concurrency
 
@@ -38,8 +98,7 @@ SQLite serializes database writes. Concurrent agent work should keep external re
 
 ## Open decisions
 
-- Framework and runtime versions and the frontend toolchain.
-- Chat transport, event contract, and reconnect behavior.
-- Agent execution mechanism, AI model provider, and web research provider.
-- CoinGecko endpoints, Solana metrics and data provider, and data freshness targets.
-- Authentication, deployment topology, and operational limits.
+- Framework and runtime versions, event contract, and SSE reconnect behavior.
+- AI model provider, search provider, and access to X posts.
+- CoinGecko endpoints, Solana metrics, and data freshness targets.
+- Solana wallet connection method and supported browser paths, deployment topology, and future usage limits.

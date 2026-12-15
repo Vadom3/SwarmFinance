@@ -1,0 +1,14 @@
+.ui-button.danger { background: #882e40; padding: 0 16px; margin: 18px 0 0 auto; }
+:root { --line: #243b55; --surface: #0e2037; }
+.ui-button:not(:where(.primary)) { display: flex; align-items: center; gap: 8px; min-width: 44px; min-height: 44px; justify-content: center; border-radius: 12px; }
+.ui-button:not(:where(.primary)):hover { color: var(--mint); background-color: #16344a; }
+.robot { display: block; width: 100px; aspect-ratio: 1; margin: -8px auto 10px; border-radius: 50%; background: url('../robots.png') no-repeat; background-size: 200% 200%; }
+dialog, .panel { width: min(540px, 94vw); margin: auto; padding: 22px; color: inherit; }
+dialog::backdrop { background: #010818b8; }
+input:not(.field input), select { display: block; width: 100%; font-size: 16px; padding: 10px; background: #092931; border: 1px solid #316163; border-radius: 10px; margin: 8px 0 16px; }
+.row .title { flex: 1; justify-content: start; text-align: left; }
+dialog h2 { color: var(--mint); font-size: 14px; }
+.plot { position: relative; margin: 24px 0 8px; height: clamp(210px,36dvh,390px);
+  background: linear-gradient(#263e54 1px, transparent 1px) 0 0/100% 25%, linear-gradient(90deg,#263e54 1px,transparent 1px) 0 0/25% 100%; }
+.plot > svg { width: 100%; height: 100%; }
+.plot button { position: absolute; transform: translate(-50%,-50%); background: #0a1628; border: 2px solid #ff858a; border-radius: 50%; box-shadow: 0 0 0 5px #ff858a22; }

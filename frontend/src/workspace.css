@@ -1,0 +1,123 @@
+@import './ui/shared.css';
+.desk { min-height: 100dvh; }
+.desk header { border-bottom: 1px solid var(--line); }
+.desk header > div, .desk main { width: min(1120px, 94%); margin: auto; }
+.desk header > div, .desk nav, .toolbar, .row, .avatars, .composer {
+  display: flex; align-items: center; gap: 8px;
+}
+.desk header > div, .row, .toolbar { justify-content: space-between; }
+.desk header > div { padding: 14px 0; }
+.desk nav button { font-weight: 550; color: var(--muted); padding: 0 18px; }
+.desk nav [aria-current] { color: var(--mint); background: #103638; }
+.desk main { padding: 24px 0 40px; }
+.conversation, .agents article, .panel, dialog {
+  background: var(--surface); border: 1px solid var(--line); border-radius: 20px; overflow-wrap: anywhere;
+}
+.conversation { overflow: hidden; display: flex; flex-direction: column; height: clamp(370px, 49dvh, 640px); }
+.toolbar { padding: 8px 16px; border-bottom: 1px solid var(--line); }
+.toolbar button { color: var(--mint); }
+.desk h1, .desk h2, .desk h3 { font-weight: 620; font-size: 19px; letter-spacing: -.025em; }
+.toolbar h1 { font-size: 17px; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+.messages { display: flex; flex-direction: column; overflow: auto; flex: 1; padding: 16px; gap: 12px;
+  background: radial-gradient(ellipse at center, #11404566, transparent 70%); }
+.messages article { background: #1b334d; padding: 14px 18px; border-radius: 16px 16px 16px 3px; width: fit-content; max-width: min(90%,620px); white-space: pre-wrap; }
+.messages .mine { align-self: flex-end; background: #10473f; border-radius: 16px 16px 3px 16px; }
+.research-status { font-size: 14px; color: #b7eada; }
+.agent-answer a, .research-status button { color: var(--mint); font-size: 14px; text-decoration: underline; }
+.agent-answer a { display: block; margin-top: 12px; }
+.agent-answer .citation { display: inline; margin: 0 3px; font-weight: 650; }
+.sources { margin-top: 14px; }
+.sources a { border: 1px solid #37536a; background: #10283f; border-radius: 12px; padding: 10px 12px; margin-top: 6px; color: white; text-decoration: none; }
+.sources a:hover { border-color: var(--mint); }
+.sources a span { display: block; font-size: 12px; color: var(--mint); margin-bottom: 4px; }
+.search-mode, .search-mode label { display: flex; align-items: center; gap: 6px; }
+.search-mode { justify-content: space-between; padding: 0 2%; }
+.search-mode label { margin: 0; font-size: 13px; }
+.search-mode select { margin: 0; width: auto; padding: 6px; color: var(--mint); min-height: 36px; }
+.search-mode > span { text-align: right; }
+.desk strong { font-size: 13px; font-weight: 600; color: var(--mint); }
+.ui-button.capabilities { margin: auto; padding: 14px 22px; background: #103a3c; border: 1px solid #297663; font-weight: 600; border-radius: 32px; }
+.capabilities svg, .panel > svg { color: var(--mint); }
+.composer { margin: 0 2%; padding: 7px; background: #0b2b32; border-radius: 18px; border: 1px solid #316163; }
+.composer:focus-within { border-color: var(--mint); }
+.composer textarea { resize: none; flex: 1; min-width: 0; outline: none; field-sizing: content; max-height: 96px; }
+.ui-button.action, .composer button { background: #096348; padding: 0 16px; font-weight: 600; }
+.composer button { padding: 0; border-radius: 50%; background: var(--mint); color: #042923; }
+.composer + small { padding: 8px; text-align: center; color: var(--muted); font-size: 12px; }
+.desk h2 { margin: 20px 0 12px; }
+.agents { display: grid; grid-template-columns: repeat(4,1fr); gap: 16px; }
+.agents article { display: flex; flex-direction: column; padding: 4px 16px 12px; text-align: center; min-width: 0; }
+.agents .row { margin-right: -10px; color: var(--muted); }
+.status { font-size: 12px; }
+.status::before { content: ''; display: inline-block; margin-right: 6px; background: var(--mint); width: 7px; height: 7px; border-radius: 100%; }
+.agents p, .panel p, dialog p { color: var(--muted); margin-top: 8px; font-size: 14px; }
+.panel .row button { flex-shrink: 0; }
+.avatars button { border: 2px solid transparent; border-radius: 50%; }
+.avatars [aria-pressed=true] { border-color: var(--mint); }
+.avatars .robot { width: clamp(40px,11vw,62px); margin: 0; }
+.toolbar button { font-size: 14px; padding: 0 10px; white-space: nowrap; }
+.toolbar button:last-child, .agents .direct { background: #123b40; color: var(--mint); }
+.agents .direct { margin: auto auto 0; width: 100%; font-size: 14px; }
+.agents p { margin-bottom: 14px; }
+.desk nav .robot { width: 26px; margin: 0; }
+.composer .mention { color: var(--mint); background: transparent; font-size: 22px; }
+.picker > button.ui-button { width: 100%; margin-top: 8px; text-align: left; justify-content: start; padding: 6px; }
+.picker small { display: block; color: var(--muted); }
+.picker .robot { width: 46px; flex: none; margin: 0 4px; }
+.examples, .assets, .periods, .legend { display: flex; flex-wrap: wrap; gap: 8px; }
+.examples { margin-top: 10px; }
+.examples button, .assets button, .periods button { border: 1px solid #34516a; padding: 0 12px; font-size: 14px; }
+.examples button { color: var(--mint); text-align: left; }
+.charts { max-width: 940px; margin: auto; }
+.charts h1 { font-size: 28px; }
+.charts .assets { margin-top: 16px; }
+.quote, .chartSource { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.quote { margin-top: 18px; font-size: 14px; }
+.quote strong { font-size: clamp(22px,4vw,32px); letter-spacing: -.03em; }
+.quote .up, .chartSource, .movement { color: var(--mint); }
+.quote .down { color: #ff9396; }
+.chartSource { font-size: 13px; width: fit-content; }
+.charts .plot { margin-inline: 12px; }
+.marketStats { display: grid; grid-template-columns: repeat(auto-fit,minmax(130px,1fr)); gap: 14px; margin: 18px 0; }
+.marketStats dt { color: var(--muted); font-size: 13px; }
+.marketStats dd { font-variant-numeric: tabular-nums; margin-top: 4px; }
+.movement { text-align: left; font-size: 14px; }
+.movement svg { color: #ff9396; flex-shrink: 0; }
+.analyst { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 18px; }
+.analyst small { display: block; margin-top: 4px; }
+.analyst p { white-space: pre-wrap; line-height: 1.6; }
+.charts .demo { color: #ffd586; font-size: 14px; margin: 8px 0 18px; }
+.assets button { flex: 1; background: var(--surface); font-weight: 600; }
+.assets span { width: 9px; height: 9px; border-radius: 50%; }
+.charts [aria-pressed=true] { color: var(--mint); background: #103638; border-color: #297663; }
+.chartBox { margin-top: 14px; padding: clamp(12px,3vw,26px); background: var(--surface); border-radius: 20px; border: 1px solid var(--line); }
+.chartBox h2 { margin: 0; }
+.chartBox .row { flex-wrap: wrap; }
+.chartBox small, .chartBox p { color: var(--muted); }
+.chartBox p { margin: 20px 0 8px; font-size: 14px; }
+.legend button { font-size: 14px; gap: 6px; padding-right: 10px; }
+.charts .action { margin-top: 18px; }
+@media (max-width: 880px) {
+  .agents { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; padding: 0 0 10px; }
+  .agents article { flex: 0 0 min(75vw, 260px); scroll-snap-align: start; }
+}
+@media (max-width: 640px) {
+  .desk header > div { flex-direction: column; padding: 12px 0 8px; }
+  .desk nav { position: fixed; z-index: 3; bottom: 0; left: 0; width: 100%; gap: 2px; padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); background: #071528; border-top: 1px solid var(--line); }
+  .desk nav button { flex: 1; padding: 0; font-size: 14px; gap: 5px; }
+  .desk main { padding: 12px 0 calc(78px + env(safe-area-inset-bottom)); }
+  .desk { scroll-padding-bottom: 80px; }
+  .desk :is(button,input,textarea,select) { scroll-margin-bottom: 80px; }
+  .toolbar h1 { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
+  .chartBox .periods { gap: 4px; }
+  .periods button { padding: 0 7px; font-size: 13px; }
+  dialog.sheet { margin: auto 0 0; width: 100%; max-width: 100%; border-radius: 22px 22px 0 0; padding: 18px 18px calc(24px + env(safe-area-inset-bottom)); }
+  .messages { padding: 10px; }
+  .messages article { max-width: 100%; font-size: 14px; }
+  .examples button { width: 100%; }
+  .conversation { height: clamp(330px, 54dvh, 520px); }
+  .toolbar { padding: 4px 6px; }
+  dialog, .panel { padding: 14px; }
+  .desk h2 { margin: 14px 0 10px; }
+  .avatars { gap: 4px; }
+}

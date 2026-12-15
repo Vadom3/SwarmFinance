@@ -1,0 +1,100 @@
+import { useRef, useState, type ReactNode } from 'react'
+import type { Agent, SearchMode, Tab } from './models'
+import { useWorkspace } from './useWorkspace'
+import { IconButton, SelectField } from './ui/controls'
+import { Alert, LoadingScreen } from './ui/Feedback'
+import { Navigation } from './Navigation'
+import { ProfileScreen } from './ProfileScreen'
+import { Charts } from './Charts'
+import { Conversation } from './chat/Conversation'
+import { Composer } from './chat/Composer'
+import { AgentCard, AgentEditor, AgentPicker } from './chat/Agents'
+import { HistoryDialog } from './chat/History'
+import './workspace.css'
+
+type Props = { username: string; token: string; logo: ReactNode; logout: () => void }
+type Overlay = 'history' | 'picker' | { editing: Agent }
+
+export function Workspace({ username, token, logo, logout }: Props) {
+  const workspace = useWorkspace(token)
+  const { profile, thread, chats, t, busy, error, team, update } = workspace
+  const [tab, setTab] = useState<Tab>('chat')
+  const [overlay, setOverlay] = useState<Overlay>()
+  const [help, setHelp] = useState(false)
+  const [draft, setDraft] = useState('')
+  const [mode, setMode] = useState<SearchMode>('auto')
+  const composer = useRef<HTMLTextAreaElement>(null)
+  const dismiss = () => setOverlay(undefined)
+
+  if (!profile) return <LoadingScreen error={error} retry={() => location.reload()} retryLabel={t.reload} />
+
+  function clearDraft() {
+    setDraft('')
+    setHelp(false)
+    dismiss()
+  }
+
+  function compose(value: string) {
+    dismiss()
+    setTab('chat')
+    setDraft(value)
+    requestAnimationFrame(() => composer.current?.focus())
+  }
+
+  function mention(agent: Agent) {
+    const previous = team.find(item => draft.startsWith('@' + item.name + ' '))
+    const body = previous ? draft.slice(previous.name.length + 2) : draft.replace(/^@$/, '')
+    compose('@' + agent.name + ' ' + body)
+  }
+
+  return <div className="desk">
+    <Navigation logo={logo} t={t} avatar={profile.avatar} busy={busy} active={tab}
+      onNavigate={key => { setTab(key); workspace.clearError() }} />
+    <main>
+      <Alert message={error} />
+      {tab === 'chat' && <>
+        <Conversation t={t} busy={busy} thread={thread} team={team} help={help} onAttempt={workspace.onAttempt}
+          onHistory={() => setOverlay('history')} onNew={() => { workspace.reset(); clearDraft() }}
+          onHelp={() => setHelp(true)} onExample={example => compose([draft, example].filter(Boolean).join(' '))}>
+          <Composer inputRef={composer} value={draft} busy={busy} onChange={setDraft}
+            placeholder={t.ask} sendLabel={t.send}
+            note={<span className="search-mode">
+              <SelectField label={t.searchMode} value={mode} disabled={busy}
+                onChange={event => setMode(event.target.value as SearchMode)}>
+                <option value="auto">{t.auto}</option><option value="web">{t.web}</option>
+                <option value="x">X</option><option value="off">{t.off}</option>
+              </SelectField>
+              <span>{t.note}</span>
+            </span>}
+            onSend={async text => { if (await workspace.send(text, mode)) setDraft('') }}
+            leading={<IconButton className="mention" disabled={busy} label={t.mention}
+              onClick={() => setOverlay('picker')}>@</IconButton>} />
+        </Conversation>
+        <h2>{t.team}</h2>
+        <div className="agents">{team.map(agent =>
+          <AgentCard key={agent.role} agent={agent} t={t} busy={busy}
+            onEdit={() => setOverlay({ editing: agent })} onAsk={() => mention(agent)} />)}</div>
+      </>}
+      {tab === 'charts' && <Charts t={t} token={token} analyst={profile.names.movement ?? t.movement}
+        onDraft={question => compose([draft, question].filter(Boolean).join('\n'))} />}
+      {tab === 'profile' && <ProfileScreen t={t} busy={busy} username={username} logout={logout} profile={profile}
+        update={update} chatCount={chats.length} completed={0} changePassword={workspace.changePassword} />}
+    </main>
+    {overlay === 'picker' && <AgentPicker t={t} team={team} onPick={mention} onDismiss={dismiss} />}
+    {overlay === 'history' && <HistoryDialog chats={chats} t={t} language={profile.language} busy={busy}
+      onDismiss={dismiss} onOpen={async id => { if (await workspace.open(id)) clearDraft(); else dismiss() }}
+      onPin={async chat => { if (!await workspace.pin(chat)) dismiss() }}
+      onDelete={async id => {
+        if (!await workspace.remove(id)) dismiss()
+        else if (thread?.id === id) clearDraft()
+      }} />}
+    {typeof overlay === 'object' && <AgentEditor t={t} busy={busy} agent={overlay.editing}
+      onDismiss={dismiss} onSave={async value => {
+        const names = { ...profile.names }
+        if (value) names[overlay.editing.role] = value
+        else delete names[overlay.editing.role]
+        await update({ names })
+        dismiss()
+      }} />}
+  </div>
+}

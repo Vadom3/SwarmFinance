@@ -1,15 +1,101 @@
-# Long Tail
+# SwarmFinance
 
-Long Tail is a chat-based multi-agent AI platform for cryptocurrency market research, developed for the CoinGecko and Superteam Long Tail Hackathon. Its MVP combines web research, CoinGecko market data, and analysis of Solana on-chain activity in a shared chat.
+SwarmFinance is a multi-agent AI research platform for the CoinGecko and Superteam Long Tail Hackathon. One responsive website lets users research and compare Solana tokens and memecoins in chat, then explore news and price movements on Charts.
 
-The selected MVP stack is Django, React, and SQLite. The repository is in the planning stage.
+The local build supports accounts, private chat history, agent selection, and a workspace in English, Ukrainian, and Polish. Try **Analyze SOL and check the latest Solana news** in Chat. The Market Analyst and Researcher share timestamped CoinGecko observations for SOL, BONK and WIF. The Coordinator combines measured changes with available event evidence.
+
+To investigate a marker, open its pulse icon and draft a question in Chat. Send the draft with **Auto** or **Web** to search for dated events. The server checks both UTC timestamps against the selected window and recalculates the move. The report separates the marked step, subsequent movement and overall return. A matching headline alone cannot establish cause.
+
+Open **Charts** for CoinGecko USD prices of SOL, BONK and WIF. Choose 15 minutes, one hour or one day. The pulse icon marks the largest percentage move between adjacent samples. Select **Analyze now** to queue one billable Price Movement Analyst report based on price and market statistics. Opening a chart alone does not call OpenAI. Reports for the same observation, range, asset and language are shared. Check the report timestamp before comparing it with newer prices. See the [MVP work plan](docs/work-plan.md).
+
+## Local development
+
+Tested with Python 3.14 and Node.js 24 on Windows. Run these PowerShell commands from the repository root.
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r backend/requirements.txt
+$env:DJANGO_DEBUG = '1'
+.\.venv\Scripts\python.exe backend/manage.py migrate
+.\.venv\Scripts\python.exe backend/manage.py runserver 127.0.0.1:8000
+```
+
+In a second terminal, run one worker for chat and chart analysis from the same root with the same SQLite database.
+
+```powershell
+$env:DJANGO_DEBUG = '1'
+.\.venv\Scripts\python.exe backend/manage.py research_worker
+```
+
+Use `research_worker --once` to process at most one question and exit. Without a worker, messages stay queued. Set credentials before starting it. A full team run normally makes three GPT-4o mini requests, with search tools available only to the Researcher. A direct specialist mention or simple greeting uses one reply. OpenAI calls are billable with no application spending cap. The current question and up to three previously answered exchanges from the same chat go to OpenAI with `store: false`. The worker does not automatically retry failed calls. Older plans can be copied into the composer and sent manually.
+
+### Search in Chat
+
+The selector below the composer applies to each message until changed or the workspace reloads. **Auto** uses English, Ukrainian and Polish keywords for news, sources and events. Greetings and simple SOL price requests normally skip search. **Web** requests a search even if the wording has no keyword. **Off** disables web search while keeping CoinGecko snapshots. **X** uses direct recent search when configured, otherwise it searches the public web for indexed X posts.
+
+Search uses the billable [OpenAI web search tool](https://developers.openai.com/api/docs/guides/tools-web-search). Avoid sensitive information in queries. Select a numbered citation or a source card to open the original page. Search replies and citations are restored with chat history.
+
+In a third terminal, start the frontend from the same root.
+
+```powershell
+Set-Location frontend
+npm.cmd ci
+npm.cmd run dev
+```
+
+Open [SwarmFinance locally](http://127.0.0.1:5173/). Vite proxies `/api` to Django. Create a test account and send a question. Use the clock icon to search, pin, reopen, or delete chats. Use **+** for a fresh conversation. Profile controls the language, avatar, password, and sign-out. Account management and saved chat history work without provider keys.
+
+### Configuration
+
+Set Django runtime variables in the server process. The research configuration separately reads the repository root `.env` file. Explicit process values take precedence.
+
+- `DJANGO_DEBUG=1` enables local HTTP development. With no `DJANGO_SECRET_KEY`, a new development key is generated on each server start and existing sessions expire.
+- Outside local development set a private, persistent `DJANGO_SECRET_KEY` and comma-separated `DJANGO_ALLOWED_HOSTS`. HTTPS and secure cookies are required when debug mode is off.
+- `SQLITE_FILENAME` defaults to `db.sqlite3` under `backend`. Browser tests use a separate `browser-test.sqlite3`.
+
+### X search setup
+
+1. Sign in to the [X Developer Console](https://console.x.com/), create a SwarmFinance [app](https://docs.x.com/fundamentals/developer-apps) and generate its app-only Bearer Token.
+2. Set `X_BEARER_TOKEN` in the root `.env` without the word `Bearer`. The worker reloads it on each question. X requires separate [pay-per-use credits](https://docs.x.com/x-api/getting-started/pricing).
+3. Choose X and ask `Find posts by @solana in the last 24 hours`. Check the source heading, handle, publication time and post link. A web result is not proof of API access.
+
+The [recent endpoint](https://docs.x.com/x-api/posts/search-recent-posts) covers up to seven days. Use @handles, $tickers or quoted topics. One request asks for up to ten posts with author data, excluding reposts. X receives selected terms and a time filter. OpenAI receives post text for synthesis. The app saves the summary and cited links, authors and dates. An X error never triggers an automatic paid fallback.
+
+### Research access
+
+Copy [.env.example](.env.example) to `.env` if missing. Keep keys out of Git, logs and frontend variables. Set `COINGECKO_API_KEY` and `OPENAI_API_KEY`. The Analyst plan uses [Pro authentication](https://docs.coingecko.com/reference/authentication) with `COINGECKO_PLAN=pro`. Use `demo` only with a [Demo key](https://docs.coingecko.com/v3.0.1/reference/authentication). The default model is [GPT-4o mini](https://developers.openai.com/api/docs/models/gpt-4o-mini).
+
+```powershell
+$env:DJANGO_DEBUG = '1'
+.\.venv\Scripts\python.exe backend/manage.py check_providers
+.\.venv\Scripts\python.exe backend/manage.py check_providers --live
+```
+
+The first command validates local settings without network access. The second uses two CoinGecko calls for SOL price and [Solana pools](https://docs.coingecko.com/reference/top-pools-network), plus an OpenAI [model list check](https://developers.openai.com/api/reference/resources/models/methods/list). Both exit with an error for invalid configuration. A successful lookup does not verify billing, generation or [web search](https://developers.openai.com/api/docs/guides/tools-web-search). Neither command generates text.
+
+### Verification
+
+From the repository root, run the API tests, [UI component checks](docs/architecture.md#reusable-frontend-components), type check, production build, and browser tests. The browser tests require Microsoft Edge, start isolated servers on ports 8001 and 5174, and use the built frontend.
+
+```powershell
+$env:DJANGO_DEBUG = '1'
+.\.venv\Scripts\python.exe backend/manage.py test accounts workspace research
+Set-Location frontend
+npm.cmd run test:ui
+npm.cmd run build
+.\node_modules\.bin\playwright.cmd test
+```
 
 ## Documentation
 
 | Document | What it covers |
 | --- | --- |
 | [Product concept](PRODUCT_CONCEPT.md) | Product vision, agent roles, and demo scenarios |
+| [UI design references](docs/design-references.md) | Mobile screens, chart markers, component palette, and open design choices |
 | [MVP requirements](docs/requirements.md) | Required behavior and how to verify it |
+| [MVP work plan](docs/work-plan.md) | Delivery milestones and acceptance checks |
+| [Account, workspace and research API](docs/openapi.yaml) | Authentication, sessions, profile settings, chats, messages and plan status |
+| [Pre-development decision plan](docs/development-roadmap.md) | Open questions, discussion order, and readiness to start coding |
 | [Architecture overview](docs/architecture.md) | Technology choices, system responsibilities, and open design questions |
 | [Documentation guide](docs/documentation-guide.md) | Writing and maintenance rules, references, and the documentation backlog |
 | [Architecture decision records](docs/adr/README.md) | Index of technical decisions and their rationale |

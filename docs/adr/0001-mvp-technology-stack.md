@@ -4,7 +4,7 @@
 
 ## Context
 
-Long Tail needs a web chat, server-side research coordination, and persistent conversation state for the hackathon MVP. Two specialists need to run concurrently, and the conversation experience may evolve after the demo.
+SwarmFinance needs a web chat, server-side research coordination, and persistent conversation state for the hackathon MVP. Two specialists need to run concurrently, and the conversation experience may evolve after the demo.
 
 ## Decision
 
