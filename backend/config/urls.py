@@ -1,5 +1,9 @@
 from django.contrib import admin
+from django.conf import settings
+from django.http import FileResponse, HttpResponse
 from django.urls import include, path
+from django.views.decorators.cache import never_cache
+from django.views.decorators.http import require_safe
 
 from research.views import status
 from research.charts import chart
@@ -7,7 +11,18 @@ from research.catalog import assets
 from research.usage import profile_usage
 from research.monitoring import monitoring
 
+@never_cache
+@require_safe
+def homepage(request):
+    try:
+        page = (settings.FRONTEND_DIST / "index.html").open("rb")
+    except FileNotFoundError:
+        return HttpResponse("Frontend build unavailable", status=503, content_type="text/plain")
+    return FileResponse(page, content_type="text/html; charset=utf-8")
+
+
 urlpatterns = [
+    path("", homepage),
     path("admin/", admin.site.urls),
     path("api/assets/", assets),
     path("api/monitoring/", monitoring),

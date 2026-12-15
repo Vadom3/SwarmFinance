@@ -20,6 +20,8 @@ export type ChartData = {
   monitoring?: { state: 'off' } | {
     state: 'waiting' | 'collecting' | 'watching'
     threshold_pct: number; window_seconds: number; covered_seconds: number
+    reading?: { start_ms: number; end_ms: number; open: number; last: number
+      low: number; high: number; change_pct: number; reached: boolean }
   }
   history?: SavedReport[]
   source: string

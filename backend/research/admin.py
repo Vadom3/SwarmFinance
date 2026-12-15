@@ -1,7 +1,10 @@
-from django.contrib import admin
+from django.contrib import admin, messages
 from django.db.models import Avg
 
-from .models import MonitoringPolicy, MovementEvent, SolanaAsset, UsageEvent
+from .access import allowed
+from .charts import chart_window, request_analysis
+from .models import Attempt, ChartReport, MonitoringPolicy, MovementEvent, SolanaAsset, UsageEvent
+from .transport import ProviderError
 from .usage import totals
 
 
@@ -12,7 +15,27 @@ class AssetAdmin(admin.ModelAdmin):
     search_fields = ("name", "symbol", "coin_id", "mint")
     readonly_fields = ("coin_id", "name", "symbol", "mint", "active")
     ordering = ("-listed", "position", "symbol", "coin_id")
-    actions = ("list_assets", "unlist_assets")
+    actions = ("list_assets", "unlist_assets", "analyze_asset")
+
+    def has_analysis_permission(self, request):
+        return self.has_change_permission(request) and request.user.has_perm("research.add_chartreport") and allowed(request.user)
+
+    @admin.action(description="Request paid 15-minute analysis with web search for one listed token",
+                  permissions=["analysis"])
+    def analyze_asset(self, request, queryset):
+        selected = list(queryset[:2])
+        if len(selected) != 1 or not selected[0].active or not selected[0].listed:
+            self.message_user(request, "Select one active, listed token.", messages.ERROR)
+            return
+        asset = selected[0]
+        language = getattr(getattr(request.user, "profile", None), "language", "en")
+        try:
+            _, summary = chart_window(request.user, asset, 15)
+            queued = request_analysis(request.user, asset, 15, language, summary)
+        except ProviderError:
+            self.message_user(request, "Market data unavailable. No analysis queued.", messages.ERROR)
+            return
+        self.message_user(request, "Analysis queued." if queued else "Existing analysis reused.")
 
     def has_add_permission(self, request):
         return False
@@ -43,6 +66,43 @@ class MonitoringAdmin(admin.ModelAdmin):
 
     def has_delete_permission(self, request, obj=None):
         return False
+
+
+class TaskAdmin(admin.ModelAdmin):
+    list_display_links = None
+    ordering = ("-created",)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+    def has_view_permission(self, request, obj=None):
+        return obj is None and super().has_view_permission(request)
+
+
+@admin.register(Attempt)
+class AttemptAdmin(TaskAdmin):
+    list_display = ("id", "status", "number", "search_mode", "created", "started", "finished", "error_code")
+    list_filter = ("status", "search_mode", "created")
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).defer("result")
+
+
+@admin.register(ChartReport)
+class ReportAdmin(TaskAdmin):
+    list_display = ("id", "symbol", "minutes", "language", "automatic", "status", "created", "started", "error_code")
+    list_filter = ("status", "automatic", "created")
+    search_fields = ("symbol",)
+
+    @admin.display(description="Error code")
+    def error_code(self, obj):
+        return obj.evidence.get("error_code")
 
 
 @admin.register(MovementEvent)

@@ -27,6 +27,20 @@ The original run failed with `no_sources`. Offline regression checks now retain 
 
 Live CoinGecko checks returned one-day charts and pool data for BONK and WIF and for five discovered Solana meme coins. [Offline tests](../backend/research/test_discovery.py) verify selection, shared agent inputs, ranking, incomplete data and history with simulated model responses. Browser tests check narrow screens and persistence. Review a live Coordinator conclusion before the demo.
 
+### Step 7 verification
+
+On 2026-12-15, PythonAnywhere staging completed SQLite migrations and static collection. After verifying the WSGI backup, we switched the domain to SwarmFinance. The live HTTPS site rendered the React sign-in page and `/api/auth/session/` returned an anonymous session with a CSRF token. HTTPS enforcement is enabled. HSTS covers the exact host without preload.
+
+One Always-on task answered a queued clarification. Hosted provider access is restricted to one verified account. A separate account received HTTP 403 for chat, charts and monitoring. CoinGecko SOL market and Solana pool checks passed, and OpenAI listed the configured model. The live Charts page displayed rolling summaries for SOL, BONK and WIF. Automatic AI investigations remain disabled. Paid generation and web search still require live verification.
+
+### Reading the Charts monitor
+
+The ring measures coverage of the rolling 15-minute price window. Once fresh observations cover that window, the analyst shows the measured return, price range, recovery or pullback and threshold result under the ring. The summary uses stored CoinGecko prices independently of the visible chart range. It makes no additional provider calls and does not attribute a cause. Stale or incomplete windows show a waiting message.
+
+Completed background findings appear inline when there is no current manual report and the background result is newer. Earlier reports remain in history. **Analyze now** requests a separate investigation with paid web search.
+
+The [release rehearsal](../deploy/verify.py) checks migrations, admin static collection, the React entry point, HTTPS redirects, secure session cookies, CSRF, both idle queues and SQLite backup recovery in an extracted archive. Follow the [deployment guide](deployment.md) for hosting. Confirm the public URL, provider access, worker restart and walkthroughs on the actual host before marking deployment complete.
+
 ## Presentation priorities
 
 | Step | Work and dependencies | Acceptance check | Requirements |

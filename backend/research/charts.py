@@ -12,6 +12,7 @@ from django.views.decorators.cache import never_cache
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 
+from .access import allowed, require_access
 from .catalog import identity, source
 from .comparisons import add_comparisons, cached_peers
 from .detection import monitoring_status
@@ -109,9 +110,31 @@ def window(asset, minutes):
     return points, summary
 
 
+def chart_window(user, asset, minutes):
+    require_access(user)
+    with measure(user.pk, "charts"):
+        return window(asset, minutes)
+
+
+def request_analysis(user, asset, minutes, language, summary):
+    require_access(user)
+    report, created = ChartReport.objects.get_or_create(
+        asset=asset, minutes=minutes, language=language, observed_ms=summary["end_ms"], event=None,
+        defaults={"symbol": asset.symbol, "evidence": {**summary, "peers": cached_peers(asset, summary)},
+                  "requested_by": user},
+    )
+    if created or ChartReport.objects.filter(pk=report.pk, status="failed").update(
+            status="queued", started=None, requested_by=user, automatic=False):
+        return True
+    with measure(user.pk, "charts", report.pk):
+        record("cache")
+    return False
+
+
 @never_cache
 @api_view(["GET", "POST"])
 def chart(request, minutes, symbol=None, coin_id=None):
+    require_access(request.user)
     available = SolanaAsset.objects.filter(active=True, listed=True)
     matches = list((available.filter(pk=coin_id) if coin_id else available.filter(symbol=symbol))[:2])
     if not matches or minutes not in (15, 60, 1440):
@@ -119,27 +142,15 @@ def chart(request, minutes, symbol=None, coin_id=None):
     if len(matches) > 1:
         return Response({"detail": "ambiguous_symbol"}, status=409)
     asset = matches[0]
-    symbol = asset.symbol
     try:
-        with measure(request.user.pk, "charts"):
-            points, summary = window(asset, minutes)
+        points, summary = chart_window(request.user, asset, minutes)
     except ProviderError:
         return Response({"detail": "chart_unavailable"}, status=503)
     language = getattr(getattr(request.user, "profile", None), "language", "en")
     shared = ChartReport.objects.filter(asset=asset)
     reports = shared.filter(event=None, minutes=minutes, language=language)
     if request.method == "POST":
-        evidence = {**summary, "peers": cached_peers(asset, summary)}
-        report, created = ChartReport.objects.get_or_create(
-            asset=asset, minutes=minutes, language=language, observed_ms=summary["end_ms"], event=None,
-            defaults={"symbol": symbol, "evidence": evidence, "requested_by": request.user},
-        )
-        if not created:
-            retried = reports.filter(pk=report.pk, status="failed").update(
-                status="queued", started=None, requested_by=request.user, automatic=False)
-            if not retried:
-                with measure(request.user.pk, "charts", report.pk):
-                    record("cache")
+        request_analysis(request.user, asset, minutes, language, summary)
     latest = reports.order_by("-observed_ms").first()
     visible = shared.filter(Q(event__isnull=False) | Q(language=language))
     subscribed = PriceSubscription.objects.filter(user=request.user).exists()
@@ -244,6 +255,9 @@ def claim_chart():
             queue = queue.filter(automatic=False)
     report = queue.order_by("pk").first()
     if report is None:
+        return None
+    if not report.automatic and not allowed(report.requested_by):
+        queue.filter(pk=report.pk).update(status="failed", evidence={"error_code": "access"})
         return None
     try:
         with transaction.atomic():

@@ -57,6 +57,26 @@ export function Charts(props: Props) {
   </section>
 }
 
+function FeedReading({ monitoring, symbol, t }: {
+  monitoring: ChartData['monitoring']; symbol: string; t: Labels
+}) {
+  if (!monitoring || monitoring.state === 'off') return null
+  const r = monitoring.reading
+  if (!r || monitoring.state !== 'watching') return <small>{t.feedBuilding}</small>
+  const direction = r.change_pct > 0 ? t.feedRose : r.change_pct < 0 ? t.feedFell : t.feedFlat
+  return <section className="marketReading liveReading">
+    <h3>{t.feedReading} · {t.ranges.split(',')[0]}</h3>
+    <small>CoinGecko · {time(r.start_ms)} → {time(r.end_ms)}</small>
+    <p><b>{symbol} {direction} ({percent(r.change_pct)})</b> · {price(r.open)} → {price(r.last)}<br/>
+      {t.feedRange} · {price(r.low)} – {price(r.high)}</p>
+    {r.high > r.low && <p>{r.change_pct < 0 && r.last > r.low || r.last === r.high
+      ? <>{t.feedBounce} · {percent((r.last / r.low - 1) * 100)}</>
+      : <>{t.feedPullback} · {percent((r.last / r.high - 1) * 100)}</>}</p>}
+    <p>{r.reached ? t.feedHit : t.feedBelow} (±{monitoring.threshold_pct}%)</p>
+    <small>{t.feedOnly}</small>
+  </section>
+}
+
 function MarketWindow({ t, asset, color, minutes, token, analyst, onDraft, feed, conversation }: Props & {
   asset: Asset; color: string; minutes: number; feed: ReturnType<typeof useMonitoring>['feed']
 }) {
@@ -77,6 +97,9 @@ function MarketWindow({ t, asset, color, minutes, token, analyst, onDraft, feed,
   const line = points.map(([, value]) => spread ? 12 + 76 * (s.high - value) / spread : 50)
   const times = points.map(([ms]) => ms)
   const current = (report?.status === 'answered' || report?.status === 'partial') && report.observed_ms === s.end_ms
+  const completed = live && history.find(r => r.event_id && r.evidence &&
+    (r.status === 'answered' || r.status === 'partial'))
+  const shown = completed && !current && (!report || completed.observed_ms > report.observed_ms) ? completed : report
   const markers = history.filter(r => live && r.event_id && (r.status === 'answered' || r.status === 'partial') &&
     r.observed_ms >= s.start_ms && r.observed_ms <= s.end_ms).map(r => ({
     label: t.detected + ' · ' + time(r.observed_ms) + ' · ' + (r.status === 'partial'
@@ -111,9 +134,15 @@ function MarketWindow({ t, asset, color, minutes, token, analyst, onDraft, feed,
       <div role="status">
         <ReportProgress t={t} monitoring={error ? undefined : monitoring}
           status={pending ? (report?.status === 'running' ? 'running' : 'queued') :
-            job?.status ?? report?.status ?? (live && history[0]?.event_id ? history[0].status : undefined)} />
-        {!pending && report?.answer && <><small>{time(report.observed_ms)}</small>
-          <Catalysts report={report} t={t}/>{!report.searched && <p>{report.answer}</p>}</>}
+            job?.status ?? shown?.status ?? (live && history[0]?.event_id ? history[0].status : undefined)} />
+        {!error && <FeedReading t={t} symbol={asset.symbol} monitoring={monitoring}/>}
+        {!pending && shown && (shown.evidence || shown.answer) && <>
+          <strong>{shown.event_id ? t.detected : t.ranges.split(',')[windows.indexOf(shown.minutes)]}</strong>
+          <small>{time(shown.observed_ms)}</small>
+          <Catalysts report={shown} t={t}/>
+          {!shown.searched && !shown.event_id && <p>{shown.answer}</p>}
+          {shown.event_id && !shown.analysis?.length && !shown.findings?.length && <p>{shown.answer}</p>}
+        </>}
       </div>
       {!current && <Button variant="action" disabled={pending || error} onClick={analyze}>{t.analyzeNow}</Button>}
       {!current && !pending && <small>{t.chartSearch}</small>}

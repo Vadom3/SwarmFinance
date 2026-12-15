@@ -1,7 +1,6 @@
 """Shared USD feed. Only provider observations can advance a detection window."""
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
-from itertools import batched
 from urllib.parse import urlencode
 
 from django.db import transaction
@@ -20,6 +19,19 @@ TOLERANCE = 60
 MAX_GAP = 150
 
 
+def measured_window(points):
+    """Use the same nearest observation and tolerance for detection and display."""
+    stamp, price = points[-1]
+    target = stamp - WINDOW
+    index = min(range(len(points)), key=lambda i: abs(points[i][0] - target))
+    start, opening = points[index]
+    if abs(start - target) > TOLERANCE:
+        return None
+    initial = Decimal(str(opening))
+    change = (Decimal(str(price)) - initial) * 100 / initial
+    return index, change
+
+
 def monitoring_status(asset):
     """Expose the actual feed coverage independently of the displayed chart range."""
     policy = MonitoringPolicy.objects.filter(detection_enabled=True).first()
@@ -31,8 +43,18 @@ def monitoring_status(asset):
     if not samples or not 0 <= now().timestamp() - samples[-1][0] <= MAX_GAP:
         return result
     covered = min(WINDOW, samples[-1][0] - samples[0][0])
-    return {**result, "state": "watching" if covered == WINDOW else "collecting",
-            "covered_seconds": covered}
+    result.update(state="collecting", covered_seconds=covered)
+    window = measured_window(samples) if covered == WINDOW else None
+    if window is None:
+        return result
+    index, change = window
+    prices = [p for _, p in samples[index:]]
+    result.update(state="watching", reading={
+        "start_ms": samples[index][0] * 1000, "end_ms": samples[-1][0] * 1000,
+        "open": prices[0], "last": prices[-1], "low": min(prices), "high": max(prices),
+        "change_pct": float(change), "reached": abs(change) >= policy.threshold_pct,
+    })
+    return result
 
 
 def ingest(asset, quote, received, threshold):
@@ -54,12 +76,11 @@ def ingest(asset, quote, received, threshold):
     points = [p for p in points if p[0] >= target - MAX_GAP]
     points.append([stamp, price])
     state.samples = points
-    index = min(range(len(points)), key=lambda i: abs(points[i][0] - target))
-    start, opening = points[index]
     created = False
-    if warmed_up and abs(start - target) <= TOLERANCE:
-        initial = Decimal(str(opening))
-        change = (Decimal(str(price)) - initial) * 100 / initial
+    window = measured_window(points) if warmed_up else None
+    if window is not None:
+        index, change = window
+        start, opening = points[index]
         direction = ("rise" if change > 0 else "fall") if abs(change) >= threshold else ""
         cooling = (direction == state.last_direction and state.last_trigger is not None
                    and stamp - state.last_trigger < WINDOW)
@@ -96,7 +117,8 @@ def poll():
     host, header = COINGECKO[config.plan]
     owner = MonitoringPolicy.objects.filter(detection_enabled=True, next_poll=lease)
     count = 0
-    for group in batched(ids, 50):
+    for offset in range(0, len(ids), 50):
+        group = ids[offset:offset + 50]
         if not owner.exists() or not PriceSubscription.has_viewers():
             break
         query = urlencode({"ids": ",".join(group), "vs_currencies": "usd",

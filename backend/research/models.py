@@ -52,7 +52,11 @@ class PriceSubscription(models.Model):
 
     @classmethod
     def has_viewers(cls):
-        return cls.objects.filter(user__is_active=True).exists()
+        viewers = cls.objects.filter(user__is_active=True)
+        owner = getattr(settings, "RESEARCH_OWNER_ID", None)
+        if owner is not None:
+            return bool(owner) and viewers.filter(user_id=owner).exists()
+        return viewers.exists()
 
 
 class SolanaAsset(models.Model):

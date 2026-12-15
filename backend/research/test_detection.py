@@ -60,7 +60,10 @@ class FeedTests(TestCase):
         })
         for i in range(5, 16):
             self.tick(i)
-        self.assertEqual(monitoring_status(coin)["state"], "watching")
+        status = monitoring_status(coin)
+        self.assertEqual(status["state"], "watching")
+        self.assertFalse(status["reading"]["reached"])
+        self.assertEqual(status["reading"]["change_pct"], 0)
         self.assertFalse(ChartReport.objects.exists())
         self.clock.return_value += timedelta(minutes=3)
         self.assertEqual(monitoring_status(coin)["state"], "waiting")
@@ -71,6 +74,11 @@ class FeedTests(TestCase):
         for minute in range(15):
             self.assertEqual(self.tick(minute), 0)
         self.assertEqual(self.tick(15, 103), 1)
+        reading = monitoring_status(SolanaAsset.objects.get(pk="solana"))["reading"]
+        self.assertTrue(reading["reached"])
+        self.assertEqual(reading["change_pct"], 3)
+        self.assertEqual(reading["end_ms"] - reading["start_ms"], 900000)
+        self.assertEqual((reading["low"], reading["high"]), (100, 103))
         self.assertEqual(self.tick(15, 103), 0)
         self.assertEqual(self.tick(16, 104, 97), 1)
         # Fresh command invocation after the previous run persisted the samples.

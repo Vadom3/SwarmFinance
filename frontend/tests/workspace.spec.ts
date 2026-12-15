@@ -42,7 +42,10 @@ test('personal chat, history, agent name and profile persist', async ({ page }, 
     const now = 1797200000000
     return route.fulfill({ json: {
       source: 'https://www.coingecko.com/en/coins/bonk',
-      monitoring: { state: 'collecting', covered_seconds: 234, window_seconds: 900, threshold_pct: 3 },
+      monitoring: events ? { state: 'watching', covered_seconds: 900, window_seconds: 900, threshold_pct: 3,
+        reading: { start_ms: now - 900000, end_ms: now, open: .000012, last: .0000125,
+          low: .000011, high: .000013, change_pct: 4.167, reached: true } }
+        : { state: 'collecting', covered_seconds: 234, window_seconds: 900, threshold_pct: 3 },
       points: [[now - 900000, .000012], [now - 600000, .000011], [now - 300000, .000013], [now, .0000125]],
       summary: { symbol, minutes: +minutes, start_ms: now - 900000, end_ms: now, open: .000012, last: .0000125,
         samples: 4, realized_volatility_pct: 19.25, max_drawdown_pct: -8.333,
@@ -51,7 +54,7 @@ test('personal chat, history, agent name and profile persist', async ({ page }, 
           volume_usd: null, buys: 0, sells: 12, retrieved_at: '2026-12-13T21:13:00Z' },
         low: .000011, high: .000013, change_pct: 4.167, change_24h_pct: -1.5, market_cap: 10000000, volume_24h: 300000,
         move: { from_ms: now - 600000, to_ms: now - 300000, change_pct: 18.182 } },
-      report: analyzed ? { status: phase, answer: phase === 'answered' ? 'Sample BONK report' : phase === 'partial' ? 'Measured BONK' : '', observed_ms: now,
+      report: analyzed && !events ? { minutes: +minutes, status: phase, answer: phase === 'answered' ? 'Sample BONK report' : phase === 'partial' ? 'Measured BONK' : '', observed_ms: now,
         peers: phase === 'partial' ? [{ coin_id: 'solana', symbol: 'SOL', change_pct: 1.361,
           source: 'https://www.coingecko.com/en/coins/solana' }] : [],
         analysis: phase === 'partial' ? ['The reversal erased the earlier gain.'] : [],
@@ -94,6 +97,9 @@ test('personal chat, history, agent name and profile persist', async ({ page }, 
   await expect(page.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '100')
   events = true
   await button('1 hour').click()
+  await expect(page.locator('.liveReading')).toContainText('BONK rose (+4.167%)')
+  await expect(page.locator('.liveReading')).toContainText('Pullback from the high')
+  await expect(page.locator('.analyst')).toContainText('Sample announcement')
   await expect(page.locator('.plot button')).toHaveCount(3)
   await page.locator('.plot').getByRole('button', { name: /Cause unverified/ }).click()
   await expect(page.getByRole('dialog')).toContainText('No dated source confirmed')
