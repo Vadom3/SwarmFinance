@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { getWallets } from '@wallet-standard/app'
-import type { Wallet, WalletAccount, WalletWithFeatures } from '@wallet-standard/base'
+import type { Wallet, WalletWithFeatures } from '@wallet-standard/base'
 import type { StandardConnectFeature, StandardDisconnectFeature, StandardEventsFeature } from '@wallet-standard/features'
-import { base58 } from '@scure/base'
+import { addressOf, waitForApproval } from './walletApproval'
+import { requestSession } from './auth'
 
 type Provider = WalletWithFeatures<StandardConnectFeature & StandardEventsFeature & StandardDisconnectFeature>
-type Notice = 'walletCancelled' | 'walletError' | 'walletDetached' | 'walletRevoked' | 'walletMismatch' | 'walletSaveError'
+type Notice = 'walletCancelled' | 'walletError' | 'walletDetached' | 'walletRevoked' | 'walletMismatch' | 'walletSaveError' | 'walletTimeout' | 'walletSession'
 
 function compatible(wallet: Wallet): wallet is Provider {
   const { features } = wallet
@@ -13,16 +14,13 @@ function compatible(wallet: Wallet): wallet is Provider {
     'standard:connect' in features && 'standard:disconnect' in features && 'standard:events' in features
 }
 
-function addressOf(accounts: readonly WalletAccount[]) {
-  return accounts.find(account => account.chains.some(chain => chain.startsWith('solana:')) &&
-    account.publicKey.length === 32 && base58.encode(Uint8Array.from(account.publicKey)) === account.address)?.address
-}
-
-export function useSolanaWallet(saved: string | undefined, save: (address: string) => Promise<boolean>) {
+export function useSolanaWallet(username: string, saved: string | undefined, save: (address: string) => Promise<boolean>) {
   const [saving, setSaving] = useState(false)
   const [providers, setProviders] = useState<Provider[]>([])
   const [pending, setPending] = useState<string>()
   const remote = useRef(false)
+  const release = useRef<(() => void) | undefined>(undefined)
+  const attempt = useRef<AbortController | undefined>(undefined)
   const [link, setLink] = useState<string>()
   const stopLinks = useRef<(() => void) | undefined>(undefined)
   const [connection, setConnection] = useState<{ provider: Provider; address: string }>()
@@ -32,6 +30,8 @@ export function useSolanaWallet(saved: string | undefined, save: (address: strin
   const unsubscribe = useRef<(() => void) | undefined>(undefined)
 
   function finishPairing() {
+    attempt.current?.abort()
+    attempt.current = undefined
     stopLinks.current?.()
     stopLinks.current = undefined
     setLink(undefined)
@@ -40,6 +40,8 @@ export function useSolanaWallet(saved: string | undefined, save: (address: strin
 
   function clear(message?: Notice) {
     revision.current++
+    if (message !== 'walletRevoked') release.current?.()
+    release.current = undefined
     remote.current = false
     active.current = undefined
     unsubscribe.current?.()
@@ -65,7 +67,8 @@ export function useSolanaWallet(saved: string | undefined, save: (address: strin
       removed()
       unsubscribe.current?.()
       stopLinks.current?.()
-      if (remote.current) void active.current?.features['standard:disconnect'].disconnect().catch(() => {})
+      attempt.current?.abort()
+      release.current?.()
       active.current = undefined
     }
   }, [])
@@ -98,7 +101,21 @@ export function useSolanaWallet(saved: string | undefined, save: (address: strin
     setNotice(undefined)
     setPending(selected?.name ?? 'MetaMask')
     try {
-      const sdk = selected ? undefined : await (await import('./metaMask')).metaMaskClient()
+      const controller = new AbortController()
+      attempt.current = controller
+      const timeout = setTimeout(() => {
+        if (id === revision.current) clear('walletTimeout')
+      }, 90000)
+      controller.signal.addEventListener('abort', () => clearTimeout(timeout), { once: true })
+      if (!selected) {
+        const session = await requestSession().catch(() => undefined)
+        if (id !== revision.current) return
+        if (session?.username !== username) return clear('walletSession')
+      }
+      const adapter = selected ? undefined : await import('./metaMask')
+      if (id !== revision.current) return
+      release.current = adapter?.releaseMetaMask
+      const sdk = await adapter?.metaMaskClient()
       if (id !== revision.current) return
       const provider = selected ?? sdk?.getWallet()
       if (!provider || !compatible(provider)) return clear('walletError')
@@ -106,13 +123,14 @@ export function useSolanaWallet(saved: string | undefined, save: (address: strin
         if (revision.current === id && uri.startsWith('metamask://connect/mwp?p=')) setLink(uri)
       })
       active.current = provider
-      const { accounts } = await provider.features['standard:connect'].connect()
+      const request = () => provider.features['standard:connect'].connect()
+      const result = sdk ? await waitForApproval(sdk, request, controller.signal) : await request()
       if (id !== revision.current) return
-      const address = addressOf(accounts)
-      if (!address) return clear(accounts.length ? 'walletError' : 'walletCancelled')
+      const address = typeof result === 'string' ? result : addressOf(result.accounts)
+      if (!address) return clear(typeof result !== 'string' && !result.accounts.length ? 'walletCancelled' : 'walletError')
       if (saved && address !== saved) {
         clear('walletMismatch')
-        void provider.features['standard:disconnect'].disconnect().catch(() => {})
+        if (!sdk) void provider.features['standard:disconnect'].disconnect().catch(() => {})
         return
       }
       watch(provider, address, id)
@@ -124,7 +142,7 @@ export function useSolanaWallet(saved: string | undefined, save: (address: strin
         if (id !== revision.current) return
         if (!ok) {
           clear('walletSaveError')
-          void provider.features['standard:disconnect'].disconnect().catch(() => {})
+          if (!sdk) void provider.features['standard:disconnect'].disconnect().catch(() => {})
           return
         }
       }
@@ -141,7 +159,7 @@ export function useSolanaWallet(saved: string | undefined, save: (address: strin
     const ok = await save('')
     setSaving(false)
     if (!ok) return setNotice('walletSaveError')
-    const provider = active.current
+    const provider = remote.current ? undefined : active.current
     clear()
     const id = revision.current
     try { await provider?.features['standard:disconnect'].disconnect() }
@@ -150,9 +168,7 @@ export function useSolanaWallet(saved: string | undefined, save: (address: strin
 
   const metaMask = providers.find(p => p.name.toLowerCase() === 'metamask')
   function cancel() {
-    const provider = remote.current ? active.current : undefined
     clear('walletCancelled')
-    void provider?.features['standard:disconnect'].disconnect().catch(() => {})
   }
 
   const openApp = link ? () => window.location.assign(link) : undefined

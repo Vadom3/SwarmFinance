@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test:ui": "node --test tests/ui-modules.test.mjs",
+    "test:ui": "node --test tests/ui-modules.test.mjs tests/wallet-approval.test.mjs",
     "dev": "vite",
     "build": "tsc --noEmit && vite build"
   },

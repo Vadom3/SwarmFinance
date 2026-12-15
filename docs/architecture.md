@@ -130,9 +130,11 @@ Use username and password authentication. Scope all conversation access to the s
 
 The [wallet hook](../frontend/src/useSolanaWallet.ts) checks that the first compatible Solana address matches its 32-byte public key. The signed-in profile stores one public address via `PATCH /api/profile/`. Django validates its Base58 encoding and decoded length. The address grants no rights, proves no ownership and stays out of agent requests.
 
-On return, React resumes a connection only if a registered Wallet Standard provider already exposes the matching account. Otherwise Profile shows the saved address offline. Provider changes and sign-out preserve the saved address. Disconnect or Remove saved address clears it. Pairing requires an explicit user action. No private keys or pairing credentials are stored in the profile.
+On return, React resumes a connection only if a registered Wallet Standard provider already exposes the matching account. Otherwise Profile shows the saved address offline. Provider changes and sign-out preserve the saved address. While an address is saved, Profile hides connection buttons and QR instructions. Disconnect or Remove saved address clears it and restores pairing options. Pairing requires an explicit user action. No private keys or pairing credentials are stored in the profile.
 
 If no compatible MetaMask provider is registered, an explicit button click loads [MetaMask Connect Solana](https://docs.metamask.com/metamask-connect/solana/quickstart/javascript/) on demand. The [adapter](../frontend/src/metaMask.ts) uses the current site origin and Solana mainnet with analytics and automatic registration disabled. The SDK generates the pairing QR or mobile link. The app accepts only the expected MetaMask connection URI for a retry, removes its listener on completion and discards late results. Do not log or publish pairing links or QR images.
+
+QR pairing checks the SwarmFinance login first. The [approval handler](../frontend/src/walletApproval.ts) gives Wallet Standard priority. If MetaMask reports a connection but the request stalls, the handler reads the SDK session after one second. It accepts a fallback only for one valid Solana mainnet address. Pairing expires after 90 seconds. Cancellation and timeout remove listeners and discard late results.
 
 Admin task lists expose metadata and error codes without private messages or model responses. The manual action delegates to the same chart queue and personal usage accounting as **Analyze now**. The worker rechecks provider access.
 

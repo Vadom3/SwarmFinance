@@ -8,9 +8,15 @@ The signed-in site displayed SOL, BONK and WIF charts, chat history, the event p
 
 The wallet update (`c59d78a`) passed on 2026-12-15. The SQLite backup passed integrity checks, migration `workspace.0004_profile_wallet_address` applied and all 77 files matched the release archive. A temporary profile saved, retrieved and removed a test address within a rolled-back transaction. After web reload, Profile displayed the new persistence notice and MetaMask button. Physical pairing is still pending.
 
+The follow-up frontend build `index-Cj-VOlVm.js` went live on 2026-12-15. The public homepage returned HTTP 200 after reload. The main and MetaMask bundles matched local hashes. The temporary profile check passed again. A signed-in profile with a saved offline address showed removal without a Connect button or QR instructions. Approval on a physical phone remains unverified.
+
 Storage reached 97% of the 1 GB quota. Check available space before the next backup or deployment.
 
 ## Local verification
+
+After applying migrations, restart any Django process started with `--noreload`. A stale profile API can return HTTP 200 while ignoring `wallet_address`, or HTTP 500 when creating a profile. Through the Vite proxy, verify that a temporary account can save a test address, retrieve it after signing in again and remove it.
+
+For QR retries, run `npm.cmd run test:ui` with Node 24 and the offline Edge tests below. They simulate delayed approval and expired login separately. For a physical check, sign in, scan with MetaMask Mobile on another phone, approve and verify the address after reload. Remove it and repeat. If browser cookies were cleared, sign in again before scanning a new QR. Never include a QR or pairing URL in test reports.
 
 The wallet persistence fix requires `workspace.0004_profile_wallet_address` before serving the new build. Existing users connect once to populate the previously empty field. Django tests cover sign-in, isolation, validation and removal. Offline Edge tests cover reload with no wallet, restoration from an authorized provider and removal across reloads in all three languages. Repeat with a real phone after deployment.
 

@@ -9,6 +9,7 @@ for (const mobile of [false, true]) test('MetaMask browser SDK ' + (mobile ? 'mo
     userAgent: 'Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36',
   } : {})
   let loaded = false
+  let signedIn = true
   await page.routeWebSocket(/.*/, () => {})
   await page.route('**/*', route => {
     const url = new URL(route.request().url())
@@ -21,7 +22,7 @@ for (const mobile of [false, true]) test('MetaMask browser SDK ' + (mobile ? 'mo
       return route.fulfill({ path: resolve('dist', path.slice(1)) })
     }
     const data: Record<string, unknown> = {
-      '/api/auth/session/': { username: 'demo', csrfToken: 'test' },
+      '/api/auth/session/': { username: signedIn ? 'demo' : null, csrfToken: 'test' },
       '/api/profile/': { names: {}, language: 'en', avatar: 0 },
       '/api/chats/': [],
     }
@@ -33,6 +34,10 @@ for (const mobile of [false, true]) test('MetaMask browser SDK ' + (mobile ? 'mo
     await button('Profile').click()
     const connect = button('Connect · MetaMask')
     await expect(connect).toBeVisible()
+    signedIn = false
+    await connect.click()
+    await expect(page.locator('.walletPanel')).toContainText('Could not verify your SwarmFinance session')
+    signedIn = true
     expect(loaded).toBe(false)
     for (let attempt = 0; attempt < 2; attempt++) {
       await connect.click()

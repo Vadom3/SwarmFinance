@@ -82,6 +82,9 @@ for (const language of ['en', 'uk', 'pl'] as const) for (const width of [360, 12
     await page.evaluate(() => window.dispatchEvent(new Event('revoke')))
     await expect(wallet).toContainText(t.walletRevoked)
     await expect(wallet).toContainText(t.walletSaved)
+    await expect(wallet.getByRole('button')).toHaveCount(1)
+    await expect(wallet).not.toContainText(t.metaMaskHint)
+    await button(t.walletForget).click()
     await connect.click()
     await button(t.walletDisconnect).click()
     await expect(page.locator('body')).toHaveAttribute('data-disconnected', 'yes')
@@ -92,6 +95,9 @@ for (const language of ['en', 'uk', 'pl'] as const) for (const width of [360, 12
     await button(t.profile).click()
     await expect(wallet).toContainText(t.walletSaved)
     await expect(wallet.locator('code')).toHaveText(address)
+    await expect(wallet.getByRole('button')).toHaveCount(1)
+    await expect(button(t.walletForget)).toBeVisible()
+    await expect(wallet).not.toContainText(t.metaMaskHint)
     await page.evaluate(address => {
       const chains = ['solana:mainnet']
       const provider = { name: 'Authorized', chains,
@@ -112,6 +118,7 @@ for (const language of ['en', 'uk', 'pl'] as const) for (const width of [360, 12
     await button(t.walletForget).click()
     await expect(wallet.locator('code')).toHaveCount(0)
     await expect(button(t.walletConnect + ' · MetaMask')).toBeVisible()
+    await expect(wallet).toContainText(t.metaMaskHint)
     await page.reload()
     await button(t.profile).click()
     await expect(wallet).not.toContainText(address)
