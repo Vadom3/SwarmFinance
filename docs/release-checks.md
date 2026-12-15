@@ -6,7 +6,9 @@ Stage 10.1 (`b0de27a`) passed the hosted smoke test. After an on-host SQLite bac
 
 The signed-in site displayed SOL, BONK and WIF charts, chat history, the event panel, usage and the MetaMask button. Paid generation, web search and physical wallet pairing remain unverified. Local browser tests block external wallet connections.
 
-Storage reached 96% of the 1 GB quota. Check available space before the next backup or deployment.
+The wallet update (`c59d78a`) passed on 2026-12-15. The SQLite backup passed integrity checks, migration `workspace.0004_profile_wallet_address` applied and all 77 files matched the release archive. A temporary profile saved, retrieved and removed a test address within a rolled-back transaction. After web reload, Profile displayed the new persistence notice and MetaMask button. Physical pairing is still pending.
+
+Storage reached 97% of the 1 GB quota. Check available space before the next backup or deployment.
 
 ## Local verification
 
