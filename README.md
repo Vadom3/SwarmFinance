@@ -6,7 +6,7 @@ The local build supports accounts, private chat history, agent selection, and a 
 
 To investigate a marker, open its pulse icon and draft a question in Chat. Send the draft with **Auto** or **Web** to search for dated events. The server checks both UTC timestamps against the selected window and recalculates the move. The report separates the marked step, subsequent movement and overall return. A matching headline alone cannot establish cause.
 
-Open **Charts** for CoinGecko USD prices of SOL, BONK and WIF. Choose 15 minutes, one hour or one day. The pulse icon marks the largest percentage move between adjacent samples. Select **Analyze now** to queue one billable Price Movement Analyst report based on price and market statistics. Opening a chart alone does not call OpenAI. Reports for the same observation, range, asset and language are shared. Check the report timestamp before comparing it with newer prices. See the [MVP work plan](docs/work-plan.md).
+Open **Charts** for CoinGecko USD prices of SOL, BONK and WIF. Choose 15 minutes, one hour or one day. The pulse icon marks the largest percentage move between adjacent samples. Select **Analyze now** to queue one billable Price Movement Analyst report with one web search for possible causes of the largest step. Opening a chart alone does not call OpenAI. Reports for the same observation, range, asset and language are shared. Check the report timestamp before comparing it with newer prices. See the [MVP work plan](docs/work-plan.md).
 
 Charts and detailed Chat answers show realized volatility, maximum drawdown and a single Solana pool when available. Open the pair link to check the pool on GeckoTerminal. Liquidity is the reserve value at retrieval. Volume and swap counts cover the selected rolling period. A dash means unavailable. The 24-hour price change stays independent of the selected period. See [market evidence](docs/architecture.md#market-evidence).
 
@@ -54,11 +54,23 @@ For staff access, use an authorized Django administrator at `http://127.0.0.1:80
 
 ### Price monitoring
 
-After migration, both switches in **Monitoring policies** default to off. **Detection enabled** permits CoinGecko polling. With only this switch on, detection records events without AI.
+Open **Charts → Price monitoring** and select **Turn on** or **Turn off** for your account. The choice covers all listed assets and persists across devices. Turning it off hides live monitoring and automatic markers. Completed reports and **Analyze now** stay available. Other users keep their own settings.
+
+Keep the `monitor_prices` process running. Active subscribers share one feed. With no active subscribers, polling and new automatic investigation starts pause. Open Charts pages refresh the preference every 15 seconds. The selected asset's ring shows price coverage.
+
+**What the data suggests** breaks the period into the return before the largest step, the step itself and the subsequent move. A full retracement can coexist with a loss over the day. Expand **Prices and comparisons** to check timestamps and peer returns. New manual searches can also include a separate analyst hypothesis. Historical reports gain the calculated interpretation without a new model call.
+
+**Other tokens in the same interval** compares the largest step or detected move with other listed assets. Only observations matching both endpoints qualify. The comparison uses saved reports and available CoinGecko chart data without another paid search. A shared direction is a clue, not proof of cause.
+
+**Price move measured · Cause unverified** means the web search returned no usable dated explanation. Open the saved figures in **Analysis history**. Reopening this observation does not repeat the search. A new observation can start another paid search. Missing cost estimates do not imply free requests.
+
+The ring under **Price Movement Analyst** appears before the first report. While collecting prices, the percentage measures the time between the first and latest fresh detector samples against the 15-minute window. A full ring labeled with the period means the feed is watching for a move. During analysis the ring switches to job milestones. Only a delivered report shows 100%. The feed status stays visible under the job label.
+
+New accounts start with monitoring off. Existing active accounts inherit the previous feed setting on upgrade. On fresh installations **Detection enabled** permits polling once someone subscribes. Administrators can pause the service without changing preferences. Automatic AI starts disabled.
 
 Automatic investigations require **Enabled**, a positive **Daily event limit**, the feed and the research worker. Keep paid automation off until approved. Zero blocks automatic starts. The limit counts attempts per UTC day, including failures, and does not guarantee a dollar ceiling. Paused jobs can resume when capacity returns. Stopping detection alone leaves queued investigations eligible.
 
-On Charts, open **Analysis history** or select a source marker to inspect the original interval, price change and dated evidence. A number groups multiple links for one move. News timing alone cannot establish cause. **Analyze now** still requests a manual market report without web search. Run `.\.venv\Scripts\python.exe backend/manage.py test research.test_investigations` to exercise automatic investigations offline.
+On Charts, open **Analysis history** or select a source marker to inspect the original interval, price change and dated evidence. A number groups multiple links for one move. News timing alone cannot establish cause. **Analyze now** includes a paid web search even when automation is off. Look for dated links under **Possible reasons for the move**. A completed search can find no credible catalyst. Earlier price-only reports remain unchanged. Run `.\.venv\Scripts\python.exe backend/manage.py test research.test_investigations` to exercise automatic investigations offline.
 
 To run the feed after approving the polling cost, set **Threshold pct** (trial default 3), turn on **Detection enabled** and run one process from the project root using the same environment and database as Django.
 

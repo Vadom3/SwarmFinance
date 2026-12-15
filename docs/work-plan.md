@@ -13,7 +13,7 @@ The [37 MVP requirements](requirements.md) define acceptance. Steps 1–7 cover 
 
 - Step 3 is implemented locally. [Market checks](../backend/research/test_market.py) cover pool selection, unavailable metrics, rate limits, range changes and risk calculations. Live checks matched pool reserves and swap counts to CoinGecko for all nine SOL, BONK and WIF chart windows. Market Analyst compared SOL with unlisted JUP over one hour.
 
-- Step 4 is implemented locally and disabled by default. [Offline replay tests](../backend/research/test_detection.py) exercise distinct moves, restart suppression, gaps, unlisting and failures. Two isolated command runs in the same minute fetched SOL, BONK and WIF in one live CoinGecko call with zero AI calls. See [price monitoring](../README.md#price-monitoring).
+- Step 4 is implemented locally. New users opt in individually on Charts. [Offline replay tests](../backend/research/test_detection.py) exercise distinct moves, restart suppression, gaps, unlisting and failures. Two isolated command runs in the same minute fetched SOL, BONK and WIF in one live CoinGecko call with zero AI calls. See [price monitoring](../README.md#price-monitoring).
 
 - Step 5 is implemented locally with paid automation disabled and a zero daily start limit. [Investigation fixtures](../backend/research/test_investigations.py) cover sequential claims, UTC limits, failures, report reuse and dated links. [Browser checks](../frontend/tests/workspace.spec.ts) cover progress, history and grouped markers. Verify real publisher timestamps and search output before unattended activation.
 

@@ -2,12 +2,14 @@ import { useState } from 'react'
 import { Activity, ArrowRight, ExternalLink } from 'lucide-react'
 import type { Labels } from './models'
 import { useChart, type ChartData, type SavedReport } from './useChart'
-import { ReportDialog, ReportList, ReportProgress, SourceMark } from './ChartReports'
+import { Catalysts, ReportDialog, ReportList, ReportProgress, SourceMark } from './ChartReports'
 import { useAssets, reference, type Asset } from './useAssets'
 import { Button, Choices } from './ui/controls'
 import { Modal } from './ui/Modal'
 import { LinePlot } from './ui/LinePlot'
 import { MarketEvidence } from './MarketEvidence'
+import { MonitoringControls } from './MonitoringControls'
+import { useMonitoring } from './useMonitoring'
 
 type Props = { t: Labels; token: string; analyst: string; onDraft: (question: string) => void }
 const windows = [15, 60, 1440]
@@ -25,10 +27,13 @@ const time = (ms: number) => new Date(ms).toLocaleString(locale(), { month: 'sho
 
 export function Charts(props: Props) {
   const { rows: assets, error, retry } = useAssets()
+  const monitoring = useMonitoring(props.token)
+  const controls = <MonitoringControls {...monitoring} t={props.t} />
   const [selected, setSelected] = useState<string>()
   const [minutes, setMinutes] = useState(1440)
   const periods = props.t.ranges.split(',')
   if (!assets?.length) return <section className="charts"><h1>{props.t.charts}</h1>
+    {controls}
     {error ? <Button onClick={retry}>{props.t.reload}</Button> :
       <p>{assets ? props.t.emptyCharts : props.t.chartLoading}</p>}</section>
   const asset = assets.find(item => item.coin_id === selected) ?? assets[0]
@@ -37,6 +42,7 @@ export function Charts(props: Props) {
     ? item.symbol + ' · ' + item.coin_id : item.symbol
   return <section className="charts">
     <h1>{props.t.charts}</h1>
+    {controls}
     <Choices className="assets" options={assets} selected={asset} onSelect={item => setSelected(item.coin_id)}
       label={label} render={item => <><span style={{ background: color(item) }} />{label(item)}</>} />
     <div className="chartBox">
@@ -45,13 +51,14 @@ export function Charts(props: Props) {
           label={m => periods[windows.indexOf(m)]} onSelect={setMinutes} />
       </div>
       {asset.mint && <small className="mintAddress">Mint · {asset.mint}</small>}
-      <MarketWindow key={asset.coin_id + ':' + minutes} {...props} asset={asset} color={color(asset)} minutes={minutes} />
+      <MarketWindow key={asset.coin_id + ':' + minutes} {...props} asset={asset} color={color(asset)} minutes={minutes}
+        feed={monitoring.error ? undefined : monitoring.feed} />
     </div>
   </section>
 }
 
-function MarketWindow({ t, asset, color, minutes, token, analyst, onDraft }: Props & {
-  asset: Asset; color: string; minutes: number
+function MarketWindow({ t, asset, color, minutes, token, analyst, onDraft, feed }: Props & {
+  asset: Asset; color: string; minutes: number; feed: ReturnType<typeof useMonitoring>['feed']
 }) {
   const { data, pending, analyze, error, reload } = useChart(asset, minutes, token)
   const [event, setEvent] = useState<ChartData>()
@@ -60,13 +67,17 @@ function MarketWindow({ t, asset, color, minutes, token, analyst, onDraft }: Pro
   const warning = error && <div role="alert" className="row demo">{t.chartError}<Button onClick={reload}>{t.reload}</Button></div>
   if (!data) return warning || <p role="status">{t.chartLoading}</p>
   const { summary: s, points, report, history = [] } = data
-  const job = history.find(r => r.event_id && r.status === 'running') ??
+  const monitoring: ChartData['monitoring'] = !feed ? data.monitoring : !feed.active || !feed.available ? { state: 'off' } :
+    data.monitoring?.state === 'off' ? { state: 'waiting', threshold_pct: feed.threshold_pct,
+      window_seconds: 900, covered_seconds: 0 } : data.monitoring
+  const live = monitoring?.state !== 'off'
+  const job = !live ? undefined : history.find(r => r.event_id && r.status === 'running') ??
     history.find(r => r.event_id && r.status === 'queued')
   const spread = s.high - s.low
   const line = points.map(([, value]) => spread ? 12 + 76 * (s.high - value) / spread : 50)
   const times = points.map(([ms]) => ms)
-  const current = report?.status === 'answered' && report.observed_ms === s.end_ms
-  const markers = history.filter(r => r.event_id && r.status === 'answered' &&
+  const current = (report?.status === 'answered' || report?.status === 'partial') && report.observed_ms === s.end_ms
+  const markers = history.filter(r => live && r.event_id && r.status === 'answered' &&
     r.observed_ms >= s.start_ms && r.observed_ms <= s.end_ms).map(r => ({
     label: t.detected + ' · ' + time(r.observed_ms) + ' · ' + t.sources + ' ' +
       (r.findings?.flatMap(f => f.sources).length ?? 0),
@@ -98,12 +109,14 @@ function MarketWindow({ t, asset, color, minutes, token, analyst, onDraft }: Pro
     <div className="analyst">
       <strong>{analyst}</strong>
       <div role="status">
-        {pending || report || job || history[0] ? <ReportProgress t={t}
+        <ReportProgress t={t} monitoring={error ? undefined : monitoring}
           status={pending ? (report?.status === 'running' ? 'running' : 'queued') :
-            job?.status ?? history[0]?.status ?? report!.status} /> : null}
-        {!pending && report?.answer && <><small>{time(report.observed_ms)}</small><p>{report.answer}</p></>}
+            job?.status ?? report?.status ?? (live && history[0]?.event_id ? history[0].status : undefined)} />
+        {!pending && report?.answer && <><small>{time(report.observed_ms)}</small>
+          <Catalysts report={report} t={t}/>{!report.searched && <p>{report.answer}</p>}</>}
       </div>
       {!current && <Button variant="action" disabled={pending || error} onClick={analyze}>{t.analyzeNow}</Button>}
+      {!current && !pending && <small>{t.chartSearch}</small>}
     </div>
     <ReportList reports={history} t={t} open={setSelected} />
     {selected?.evidence && <ReportDialog report={selected} t={t} source={data.source} symbol={asset.symbol}
@@ -114,8 +127,11 @@ function MarketWindow({ t, asset, color, minutes, token, analyst, onDraft }: Pro
       heading={<strong>{asset.symbol} · {period} · CoinGecko</strong>}>
       <h3>{t.bigMove} · {percent(event.summary.move.change_pct)}</h3>
       <p>{time(event.summary.move.from_ms)} → {time(event.summary.move.to_ms)}</p>
-      <p>{event.report?.status === 'answered' && event.report.observed_ms === event.summary.end_ms
-        ? event.report.answer : t.moveHint}</p>
+      {event.report?.evidence && event.report.observed_ms === event.summary.end_ms &&
+        <Catalysts report={event.report} t={t}/>}
+      {(!event.report?.searched || event.report.observed_ms !== event.summary.end_ms) &&
+        <p>{event.report?.answer && event.report.observed_ms === event.summary.end_ms
+          ? event.report.answer : t.moveHint}</p>}
       <Button variant="action" onClick={() =>
         onDraft(t.draftChart + ' ' + reference(asset) + ' (' + period + ' · ' + percent(event.summary.move.change_pct)
           + ' · ' + new Date(event.summary.move.from_ms).toISOString() + ' → ' + new Date(event.summary.move.to_ms).toISOString() + ')?')

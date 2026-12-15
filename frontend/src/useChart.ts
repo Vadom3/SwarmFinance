@@ -5,13 +5,22 @@ import type { MarketMetrics, Source } from './models'
 
 export type SavedReport = {
   id: number; event_id: number | null; observed_ms: number; minutes: number
-  status: 'queued' | 'running' | 'answered' | 'failed'
-  evidence?: MarketMetrics & { start_ms: number; open: number; last: number; change_pct: number }
+  status: 'queued' | 'running' | 'answered' | 'partial' | 'failed'
+  searched?: boolean
+  analysis?: string[]
+  peers?: { coin_id: string; symbol: string; source: string; change_pct: number }[]
+  evidence?: MarketMetrics & { start_ms: number; open: number; last: number; change_pct: number; analyst_note?: string
+    move?: { from_ms: number; to_ms: number; change_pct: number
+      outcome?: 'continued' | 'partial' | 'reversed' | 'pending' | 'unchanged' } }
   answer?: string
   findings?: { published_at: string; text: string; sources: (Source & { kind: 'web' | 'x' })[] }[]
 }
 
 export type ChartData = {
+  monitoring?: { state: 'off' } | {
+    state: 'waiting' | 'collecting' | 'watching'
+    threshold_pct: number; window_seconds: number; covered_seconds: number
+  }
   history?: SavedReport[]
   source: string
   points: [number, number][]
@@ -21,7 +30,7 @@ export type ChartData = {
     market_cap: number | null; volume_24h: number | null; change_24h_pct: number | null
     move: { from_ms: number; to_ms: number; change_pct: number }
   }
-  report: null | { status: 'queued' | 'running' | 'answered' | 'failed'; answer: string; observed_ms: number }
+  report: SavedReport | null
 }
 
 export function useChart({ coin_id }: Asset, minutes: number, token: string) {

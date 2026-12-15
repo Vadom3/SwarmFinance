@@ -27,6 +27,11 @@ test('personal chat, history, agent name and profile persist', async ({ page }, 
   await page.getByRole('dialog').getByRole('button', { name: /WIF/ }).click()
   await expect(page.locator('textarea')).toHaveValue('@Researcher Compare BONK and WIF $WIF[dogwifcoin] ')
   await page.locator('textarea').fill('@Researcher Compare BONK and WIF')
+  const python = existsSync('../.venv/Scripts/python.exe') ? '../.venv/Scripts/python.exe' : '../.venv/bin/python'
+  execFileSync(python, ['../backend/manage.py', 'shell', '-c',
+    "from research.models import MonitoringPolicy; MonitoringPolicy.objects.update(detection_enabled=True)"], {
+    env: { ...process.env, DJANGO_DEBUG: '1', SQLITE_FILENAME: 'browser-test.sqlite3' }, timeout: 15000,
+  })
   let analyzed = false
   let events = false
   let phase = 'answered'
@@ -37,6 +42,7 @@ test('personal chat, history, agent name and profile persist', async ({ page }, 
     const now = 1797200000000
     return route.fulfill({ json: {
       source: 'https://www.coingecko.com/en/coins/bonk',
+      monitoring: { state: 'collecting', covered_seconds: 234, window_seconds: 900, threshold_pct: 3 },
       points: [[now - 900000, .000012], [now - 600000, .000011], [now - 300000, .000013], [now, .0000125]],
       summary: { symbol, minutes: +minutes, start_ms: now - 900000, end_ms: now, open: .000012, last: .0000125,
         samples: 4, realized_volatility_pct: 19.25, max_drawdown_pct: -8.333,
@@ -45,7 +51,13 @@ test('personal chat, history, agent name and profile persist', async ({ page }, 
           volume_usd: null, buys: 0, sells: 12, retrieved_at: '2026-12-13T21:13:00Z' },
         low: .000011, high: .000013, change_pct: 4.167, change_24h_pct: -1.5, market_cap: 10000000, volume_24h: 300000,
         move: { from_ms: now - 600000, to_ms: now - 300000, change_pct: 18.182 } },
-      report: analyzed ? { status: phase, answer: phase === 'answered' ? 'Sample BONK report' : '', observed_ms: now } : null,
+      report: analyzed ? { status: phase, answer: phase === 'answered' ? 'Sample BONK report' : phase === 'partial' ? 'Measured BONK' : '', observed_ms: now,
+        peers: phase === 'partial' ? [{ coin_id: 'solana', symbol: 'SOL', change_pct: 1.361,
+          source: 'https://www.coingecko.com/en/coins/solana' }] : [],
+        analysis: phase === 'partial' ? ['The reversal erased the earlier gain.'] : [],
+        searched: true, evidence: { start_ms: now - 900000, move: { from_ms: now - 600000, to_ms: now - 300000, change_pct: 18.182 } },
+        findings: phase === 'partial' ? [] : [{ text: 'Sample catalyst', published_at: new Date(now - 750000).toISOString(),
+          sources: [{ kind: 'web', url: 'https://example.org/update', title: 'Update' }] }] } : null,
       history: events ? [1, 2].map(n => ({
         id: n, event_id: n, minutes: 15, observed_ms: now - 170000 * n, status: 'answered',
         evidence: { start_ms: now - 170000 * n - 900000, open: .000012, last: .0000125, change_pct: 4.167 },
@@ -57,6 +69,14 @@ test('personal chat, history, agent name and profile persist', async ({ page }, 
     } })
   })
   await button('Charts').click()
+  await expect(button('Turn off')).toBeDisabled()
+  await button('Turn on').click()
+  await expect(page.locator('.feedControl')).toContainText('Monitoring on')
+  await button('Turn off').click()
+  await expect(page.locator('.feedControl')).toContainText('Monitoring is off')
+  await button('Turn on').click()
+  await expect(button('Turn off')).toBeEnabled()
+  await page.locator('.feedControl').screenshot({ path: info.outputPath('monitoring.png') })
   await button('BONK').click()
   await button('15 min').click()
   await expect(button('15 min')).toHaveAttribute('aria-pressed', 'true')
@@ -65,8 +85,12 @@ test('personal chat, history, agent name and profile persist', async ({ page }, 
   await expect(page.locator('.swapCounts')).toContainText('Buys 0')
   await expect(page.locator('.riskStats').last()).toContainText('—')
   await expect(page.locator('.poolHeading a')).toHaveAttribute('href', /geckoterminal.com\/solana\/pools\/example-pool/)
+  await expect(page.getByRole('progressbar', { name: 'Collecting prices' })).toHaveAttribute('aria-valuenow', '26')
+  await page.locator('.analyst').screenshot({ path: info.outputPath('bonk-monitor.png') })
   await button('Analyze now').click()
   await expect(page.locator('.analyst')).toContainText('Sample BONK report')
+  await expect(page.locator('.analyst .catalysts')).toContainText('Sample catalyst')
+  await expect(page.locator('.analyst .catalysts a')).toHaveAttribute('href', 'https://example.org/update')
   await expect(page.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '100')
   events = true
   await button('1 hour').click()
@@ -87,6 +111,15 @@ test('personal chat, history, agent name and profile persist', async ({ page }, 
   await button('1 hour').click()
   await expect(page.locator('.analyst')).toContainText('Analysis failed')
   await expect(page.getByRole('progressbar')).toHaveCount(0)
+  phase = 'partial'
+  await button('1 day').click()
+  await expect(page.locator('.analyst')).toContainText('Cause unverified')
+  await expect(page.locator('.marketReading')).toContainText('The reversal erased the earlier gain.')
+  await page.locator('.analyst summary').click()
+  await expect(page.locator('.analyst')).toContainText('Measured BONK')
+  await expect(page.locator('.analyst .peerMoves')).toContainText('SOL · +1.361%')
+  await page.locator('.analyst').screenshot({ path: info.outputPath('comparison.png') })
+  await expect(button('Analyze now')).toHaveCount(0)
   phase = 'answered'
   await button('15 min').click()
   await expect(page.locator('.plot button')).toHaveCount(1)
@@ -107,7 +140,6 @@ test('personal chat, history, agent name and profile persist', async ({ page }, 
   expect((await (await saved).json()).messages[0].attempt.search_mode).toBe('x')
   await expect(page.getByRole('log')).toContainText('→ Nova')
   await expect(page.getByRole('log')).toContainText('Question queued')
-  const python = existsSync('../.venv/Scripts/python.exe') ? '../.venv/Scripts/python.exe' : '../.venv/bin/python'
   const stub = "from unittest.mock import patch; from research.worker import run_once; " +
     "patch('research.worker.answer', return_value=dict(answer='Browser test reply', model='test', snapshot=None, " +
     "search_provider='x_api',sources=[dict(url='https://x.com/sample/status/123',title='@sample',published_at='2026-12-10T12:00:00Z')], citations=[dict(at=18,source=0)])).start(); run_once()"

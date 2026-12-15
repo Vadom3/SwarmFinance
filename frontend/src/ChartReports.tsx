@@ -1,6 +1,6 @@
 import { ChartLine, ArrowRight, ChevronRight, ExternalLink, Globe } from 'lucide-react'
 import type { Labels } from './models'
-import type { SavedReport } from './useChart'
+import type { ChartData, SavedReport } from './useChart'
 import { Button } from './ui/controls'
 import { Modal } from './ui/Modal'
 import { ProgressRing } from './ui/ProgressRing'
@@ -19,11 +19,27 @@ export function SourceMark({ report }: Pick<Props, 'report'>) {
   </>
 }
 
-export function ReportProgress({ status, t }: { status: SavedReport['status']; t: Labels }) {
-  if (status === 'failed') return <p role="alert">{t.analysisError}</p>
-  const [value, label] = status === 'answered' ? [100, t.readyReport] :
-    status === 'running' ? [55, t.analyzing] : [10, t.waiting]
-  return <div className="reportProgress"><ProgressRing value={value} label={label} /><strong>{label}</strong></div>
+export function ReportProgress({ status, monitoring, t }: {
+  status?: SavedReport['status']; monitoring: ChartData['monitoring']; t: Labels
+}) {
+  const feed = monitoring?.state !== 'off' ? monitoring : undefined
+  const feedLabel = !monitoring ? t.feedUnknown : !feed ? t.feedOff : feed.state === 'waiting'
+    ? t.feedWaiting : feed.state === 'collecting' ? t.feedCollecting : t.feedWatching
+  const period = t.ranges.split(',')[0]
+  const detail = feed ? feedLabel + ' · ' + period + ' · ±' + feed.threshold_pct + '%' : feedLabel
+  const coverage = feed ? Math.floor(100 * feed.covered_seconds / feed.window_seconds) : 0
+  const [value, label] = status === 'partial' ? [0, t.partialReport] :
+    status === 'answered' ? [100, t.readyReport] : status === 'failed' ? [0, t.analysisError] :
+    status === 'running' ? [55, t.analyzing] : status === 'queued' ? [10, t.waiting] : [coverage, feedLabel]
+  const center = status ? undefined : !feed ? '—' :
+    feed.state === 'watching' ? period : undefined
+  return <div className={'reportProgress ' + (status ?? feed?.state ?? 'idle')}>
+    {status === 'failed' || status === 'partial' ? <strong className="failedRing" aria-hidden="true">{status === 'partial' ? '?' : '!'}</strong> :
+      <ProgressRing value={value} label={label} center={center} />}
+    <div><strong>{label}</strong>
+      {status ? <small>{detail}</small> : feed && <small>{period} · ±{feed.threshold_pct}%</small>}
+    </div>
+  </div>
 }
 
 export function ReportList({ reports, t, open }: {
@@ -32,14 +48,54 @@ export function ReportList({ reports, t, open }: {
   if (!reports.length) return null
   return <section className="reportList">
     <h3>{t.chartHistory}</h3>
-    {reports.map(r => <Button key={r.id} disabled={r.status !== 'answered'} onClick={() => open(r)}>
+    {reports.map(r => <Button key={r.id} disabled={!r.evidence} onClick={() => open(r)}>
       <span className="reportIcon"><SourceMark report={r}/></span>
       <span>{r.event_id ? t.detected : t.ranges.split(',')[[15, 60, 1440].indexOf(r.minutes)]}
-        <small>{date(r.observed_ms)}</small></span>
+        <small>{date(r.observed_ms)}</small>{r.status === 'partial' && <small>{t.partialReport}</small>}</span>
       {r.evidence ? <b>{percent(r.evidence.change_pct)}</b> :
         <small>{r.status === 'failed' ? t.analysisError : r.status === 'running' ? t.analyzing : t.waiting}</small>}
-      {r.status === 'answered' && <ChevronRight size={16}/>}
+      {r.evidence && <ChevronRight size={16}/>}
     </Button>)}
+  </section>
+}
+
+export function Catalysts({ report, t }: Props) {
+  const data = report.evidence
+  if (!data || (!report.searched && !report.event_id)) return null
+  const step = data.move
+  const change = step?.change_pct ?? data.change_pct
+  const peers = report.peers ?? []
+  const aligned = peers.every(p => p.change_pct * change > 0)
+  const analysis = report.analysis ?? []
+  return <section className="catalysts">
+    {analysis.length > 0 && <div className="marketReading">
+      <h3>{t.interpretation}</h3>
+      {analysis.map(line => <p key={line}>{line}</p>)}
+    </div>}
+    {data.analyst_note && <article><strong>{t.modelReading}</strong><p>{data.analyst_note}</p></article>}
+    {!!report.findings?.length && <h3>{t.catalysts}</h3>}
+    {report.status === 'partial' ? <p className="caution">{t.unverifiedNews}</p> :
+      !report.findings?.length ? <p>{t.noCatalyst}</p> : <p className="caution">{t.uncertain}</p>}
+    {report.findings?.map(f => <article key={f.sources[0].url}>
+      <small>{Date.parse(f.published_at) < (step?.from_ms ?? data.start_ms) ? t.beforeMove : t.duringMove} · {date(Date.parse(f.published_at))}</small>
+      <p>{f.text}</p>
+      {f.sources.map(s => <a key={s.url} href={s.url} target="_blank" rel="noreferrer">
+        {s.kind === 'x' ? '𝕏' : <Globe size={16}/>} {new URL(s.url).hostname} · {s.title}
+      </a>)}
+    </article>)}
+    <details open={!analysis.length}>
+      <summary>{t.measuredDetails}</summary>
+      {step && <p>{t.bigMove} · {percent(step.change_pct)}<br/>{date(step.from_ms)} → {date(step.to_ms)}</p>}
+      {!analysis.length && step?.outcome && <p>{t[step.outcome]}</p>}
+      {peers.length ? <div className="peerMoves">
+        <strong>{t.sameWindow}</strong>
+        {peers.map(p => <a key={p.coin_id} href={p.source} target="_blank" rel="noreferrer">
+          {p.symbol} · {percent(p.change_pct)} · CoinGecko <ExternalLink size={14}/>
+        </a>)}
+        {!analysis.length && <p>{aligned ? t.alignedMove : t.mixedMove}</p>}
+      </div> : !report.findings?.length && <small>{t.missingPeers}</small>}
+      {!report.event_id && <p>{report.answer}</p>}
+    </details>
   </section>
 }
 
@@ -58,17 +114,8 @@ export function ReportDialog({ report, t, symbol, source, dismiss, draft }: Prop
       <div><dt>{t.volatility}</dt><dd>{data.realized_volatility_pct == null ? '—' :
         percent(data.realized_volatility_pct)}</dd></div>
     </dl>}
-    {report.event_id ? <>
-      <p className="caution">{t.uncertain}</p>
-      {!report.findings?.length && <p>{t.noCatalyst}</p>}
-      {report.findings?.map(f => <article key={f.sources[0].url}>
-        <small>{Date.parse(f.published_at) < data.start_ms ? t.beforeMove : t.duringMove} · {date(Date.parse(f.published_at))}</small>
-        <p>{f.text}</p>
-        {f.sources.map(s => <a key={s.url} href={s.url} target="_blank" rel="noreferrer">
-          {s.kind === 'x' ? '𝕏' : <Globe size={16}/>} {new URL(s.url).hostname} · {s.title}
-        </a>)}
-      </article>)}
-    </> : <p>{report.answer}</p>}
+    <Catalysts report={report} t={t}/>
+    {!report.searched && !report.event_id && <p>{report.answer}</p>}
     <Button variant="action" onClick={draft}>{t.askChart}<ArrowRight size={18}/></Button>
   </Modal>
 }

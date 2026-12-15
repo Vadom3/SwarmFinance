@@ -78,15 +78,25 @@ Allow multiple private conversations to reference one chart event and its report
 
 ### Market evidence
 
+[Interval comparisons](../backend/research/comparisons.py) use the largest step for a manual analysis and the full event window for a detected move. At manual submission, capture peer returns from already cached chart prices when both timestamps match exactly. At read time, supplement those values from shared answered or partial reports with the same endpoints. Keep one return per other active listed CoinGecko ID and prefer the captured return. This lets an older report gain context after another token is analyzed. There are no extra provider calls. The comparison cannot establish causality or market-wide correlation.
+
+Manual **Analyze now** jobs calculate the market summary from saved CoinGecko observations. [Movement interpretation](../backend/research/interpretation.py) compounds the step and subsequent returns to measure persistence and divides the full period growth factor by that product to reconstruct the preceding return. New samples also give the first observed return to the pre-step level. Pool sell share measures swaps by count over the pool window. It cannot identify net flows.
+
+The same web request receives the asset, direction, time, derived measurements and matched peer returns. A separate qualitative hypothesis can accompany a new manual report. It is not a cited event. The worker targets the largest adjacent price change and filters cited publication times to the 24 hours ending at that step, even on a daily chart. Only timestamped, linked findings are shown as possible explanations. Publication times come from the model and are not independently verified.
+
+An explicit empty result displays an evidence gap. A completed manual search returning a price recap or unusable citations produces a partial report. Keep measured data visible, discard unsupported news claims and reuse that observation without a second paid search. Failed tool calls remain eligible for manual retry. Opening Charts never starts a model request.
+
 [Market calculations](../backend/research/market.py) use the observed chart samples. Maximum drawdown is the worst percentage decline from a running peak. Realized volatility is 100 times the square root of the sum of squared log returns, without annualization. It requires three or more prices. Sampling frequency affects both measures.
 
 Use the first eligible pair on page one of [CoinGecko Onchain pools](https://docs.coingecko.com/reference/top-pools-contract-address) in provider order. Match the base mint exactly, verify the pool ID against its address and require positive USD reserves and a WSOL, USDC or USDT quote mint. For native SOL, use [wrapped SOL](https://solana.com/developers/docs/tokens/basics/sync-native) for pool data only. This describes one pool. Swap counts cannot establish unique trader counts or net inflows.
 
 Pool volume and swaps use the 15-minute, hourly or daily bucket at retrieval. The latest price sample has a separate timestamp. Save the observation with each manual report. Each server process caches one additional request per mint across ranges for 60 seconds, including unavailable results. A quota error pauses pool lookups for that host for 60 seconds. Missing fields remain null.
 
-For manual reports and non-search market, movement and coordinator replies, compare explicit percentage magnitudes with rounded chart metrics. An unsupported percentage triggers a calculated summary without another model call. This check cannot verify attribution, direction or claims without a percent sign.
+For non-search market, movement and coordinator replies, compare explicit percentage magnitudes with rounded chart metrics. An unsupported percentage triggers a calculated summary without another model call. This check cannot verify attribution, direction or claims without a percent sign.
 
 ## Background analysis
+
+The [monitoring endpoint](../backend/research/monitoring.py) reads and writes only the signed-in user's subscription. A CSRF-protected PATCH creates or removes one row idempotently. The [Charts controls](../frontend/src/MonitoringControls.tsx) distinguish the saved choice from service availability. Unsubscribed accounts retain completed shared reports. Polling and automatic job claims require at least one active subscriber. Manual jobs remain independent.
 
 The [detector](../backend/research/detection.py) runs independently of browsers and the research worker. An atomic database claim spaces polls by at least 60 seconds across processes. [CoinGecko Simple Price](https://docs.coingecko.com/reference/simple-price) supplies USD prices and timestamps in batches of up to 50 active listed IDs. Recheck the switch and listings before recording observations. Account for requests as shared monitoring even on provider failure.
 

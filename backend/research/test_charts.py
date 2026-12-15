@@ -8,7 +8,7 @@ from rest_framework.test import APITestCase
 
 from workspace.models import Profile
 from .charts import MINUTE, run_chart
-from .models import ChartReport
+from .models import ChartReport, SolanaAsset
 from .providers import ProviderConfig
 from .transport import ProviderError
 
@@ -66,12 +66,19 @@ class ChartTests(APITestCase):
             self.assertEqual(self.client.post(self.path).json()["report"]["status"], "queued")
         report = ChartReport.objects.get()
         self.http.return_value = {"status": "completed", "output": [
-            {"type": "message", "content": [{"type": "output_text", "text": "Рух ціни"}]}]}
+            {"type": "web_search_call", "status": "completed"},
+            {"type": "message", "content": [{"type": "output_text", "text": "NONE\nMARKET Рух ціни"}]}]}
         self.assertEqual(run_chart(), report.pk)
         body = json.loads(self.http.call_args.args[3])
         self.assertIn("Ukrainian", body["instructions"])
-        self.assertEqual(json.loads(body["input"]), report.evidence)
-        self.assertEqual(self.client.post(self.path).json()["report"]["answer"], "Рух ціни")
+        query = json.loads(body["input"])
+        self.assertEqual(query["symbol"], "BONK")
+        self.assertNotIn("pool", query)
+        self.assertNotIn("last", query)
+        latest = self.client.post(self.path).json()["report"]
+        self.assertIn("Період · BONK", latest["answer"])
+        self.assertTrue(latest["searched"])
+        self.assertEqual(latest["findings"], [])
         self.assertIsNone(run_chart())
         self.user.profile.language = "en"
         self.user.profile.save()
@@ -84,3 +91,32 @@ class ChartTests(APITestCase):
         self.assertEqual(self.client.get(self.path).json()["report"]["status"], "failed")
         self.assertIsNone(run_chart())
         self.assertEqual(self.client.post(self.path).json()["report"]["status"], "queued")
+
+    def test_partial_report_matches_only_exact_listed_peers_once(self):
+        self.client.post(self.path)
+        bonk = ChartReport.objects.get()
+        bonk.evidence["news_unverified"] = True
+        bonk.evidence["news_cutoff_ms"] = bonk.evidence["move"]["to_ms"]
+        bonk.status = "partial"
+        bonk.save()
+        for i, coin in enumerate(["solana", "solana", "dogwifcoin"]):
+            step = dict(bonk.evidence["move"], change_pct=-1.36)
+            if coin == "dogwifcoin":
+                step["from_ms"] -= 1
+            ChartReport.objects.create(asset_id=coin, symbol=coin, language="en", minutes=60,
+                                       observed_ms=self.end + i, status="answered", evidence={"move": step})
+        chart = self.client.get(self.path).json()
+        peers = chart["report"]["peers"]
+        self.assertEqual(chart["history"][0]["peers"], peers)
+        self.assertEqual([(r["symbol"], r["change_pct"]) for r in peers], [("SOL", -1.36)])
+        SolanaAsset.objects.filter(pk="solana").update(listed=False)
+        self.assertEqual(self.client.get(self.path).json()["report"]["peers"], [])
+        self.http.assert_called_once()
+
+    def test_cached_chart_can_supply_both_prices_without_a_peer_report(self):
+        self.client.get("/api/charts/SOL/15/")
+        self.client.post(self.path)
+        report = ChartReport.objects.get()
+        self.assertEqual(report.evidence["peers"][0]["symbol"], "SOL")
+        self.assertAlmostEqual(report.evidence["peers"][0]["change_pct"], -100 / 101)
+        self.assertEqual(self.http.call_count, 2)

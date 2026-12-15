@@ -1,9 +1,43 @@
 openapi: 3.1.0
 info:
   title: SwarmFinance account, workspace and research API
-  version: 0.12.0
+  version: 0.19.0
   description: Use same-origin cookies. Read session first and send its current csrfToken with each POST, PATCH and DELETE. Refresh the token after a session change.
 paths:
+  /api/monitoring/:
+    get:
+      operationId: readMonitoring
+      security: [{ sessionCookie: [] }]
+      responses:
+        '200':
+          description: Personal subscription and shared platform settings
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Monitoring' }
+        '403': { description: Invalid session }
+    patch:
+      operationId: togglePriceFeed
+      description: Set the signed-in account subscription only. Preserves other accounts and the platform AI policy.
+      security: [{ sessionCookie: [] }]
+      parameters: [{ $ref: '#/components/parameters/Csrf' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [active]
+              properties:
+                active: { type: boolean }
+      responses:
+        '200':
+          description: Updated feed configuration
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Monitoring' }
+        '400': { description: Expected only a boolean active field }
+        '403': { description: Invalid session or CSRF token }
   /api/assets/:
     get:
       operationId: findSolanaAssets
@@ -61,7 +95,7 @@ paths:
         '503': { description: No reliable chart available }
     post:
       operationId: analyzeChart
-      description: Queue analysis of the current observation, reuse its report or retry a failed analysis.
+      description: Queue a market report with a paid web search, reuse its report or retry a failed analysis.
       security: [{ sessionCookie: [] }]
       parameters:
         - $ref: '#/components/parameters/Csrf'
@@ -300,6 +334,14 @@ paths:
         '404': { description: No matching chat in this account }
 components:
   schemas:
+    Monitoring:
+      type: object
+      required: [active, available, threshold_pct, ai_limit]
+      properties:
+        active: { type: boolean, description: Personal subscription for all listed tokens }
+        available: { type: boolean, description: Platform permits price detection independently of worker health }
+        threshold_pct: { type: number }
+        ai_limit: { type: integer, minimum: 0, description: Effective daily automatic investigation limit }
     SolanaAsset:
       type: object
       required: [coin_id, name, symbol, mint, listed]
@@ -355,14 +397,30 @@ components:
     SavedChartReport:
       type: object
       required: [id, event_id, minutes, observed_ms, status]
-      description: Only answered reports include evidence, answer and findings. Automatic reports share an English summary and localized findings.
+      description: Answered and partial reports carry evidence and a summary. Partial manual reports retain calculated prices without an attributable cause and reuse the search for that observation.
       properties:
         id: { type: integer }
         event_id: { type: [integer, 'null'], description: Null for manual reports }
         minutes: { type: integer }
         observed_ms: { type: integer }
-        status: { type: string, enum: [queued, running, answered, failed] }
+        status: { type: string, enum: [queued, running, answered, partial, failed] }
         answer: { type: string }
+        searched: { type: boolean, description: Whether this completed report includes a web search }
+        analysis:
+          type: array
+          description: Localized interpretation of recorded prices, comparable returns and pool counts.
+          items: { type: string }
+        peers:
+          type: array
+          description: Other active listings with observed returns over exactly the same interval as the largest step or event. One entry per asset.
+          items:
+            type: object
+            required: [coin_id, symbol, change_pct, source]
+            properties:
+              coin_id: { type: string }
+              symbol: { type: string }
+              change_pct: { type: number }
+              source: { type: string, format: uri }
         findings:
           type: array
           items: { $ref: '#/components/schemas/EventFinding' }
@@ -376,10 +434,23 @@ components:
             last: { type: number }
             change_pct: { type: number }
             threshold_pct: { type: number }
+            news_cutoff_ms: { type: integer, description: End of the manual report's largest step in Unix milliseconds }
+            analyst_note: { type: string, description: Optional model hypothesis distinct from dated findings }
+            aligned_steps: { type: integer, description: Sample changes in the direction of a detected event }
+            move: { $ref: '#/components/schemas/Chart/properties/summary/properties/move' }
     Chart:
       type: object
-      required: [points, source, summary, report, history]
+      required: [points, source, summary, report, history, monitoring]
       properties:
+        monitoring:
+          type: object
+          required: [state]
+          description: Coverage of the detector window for this asset. Only state is present when off.
+          properties:
+            state: { type: string, enum: ['off', waiting, collecting, watching] }
+            threshold_pct: { type: number }
+            covered_seconds: { type: integer, minimum: 0 }
+            window_seconds: { type: integer, minimum: 1 }
         history:
           type: array
           description: Latest 50 visible jobs plus running reports and automatic events since the chart start.
@@ -419,13 +490,12 @@ components:
                 to_ms: { type: integer }
                 change_pct: { type: number }
                 after_change_pct: { type: number }
+                first_retracement_ms: { type: [integer, 'null'], description: First later sample at or across the pre-step price }
                 outcome: { $ref: '#/components/schemas/MovementOutcome' }
         report:
-          type: [object, 'null']
-          properties:
-            status: { type: string, enum: [queued, running, answered, failed] }
-            observed_ms: { type: integer }
-            answer: { type: string }
+          oneOf:
+            - { type: 'null' }
+            - { $ref: '#/components/schemas/SavedChartReport' }
     UsageTotals:
       type: object
       properties:

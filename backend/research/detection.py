@@ -8,7 +8,7 @@ from django.db import transaction
 from django.db.models import Q
 from django.utils.timezone import now
 
-from .models import DetectionState, MonitoringPolicy, MovementEvent, SolanaAsset
+from .models import DetectionState, MonitoringPolicy, MovementEvent, PriceSubscription, SolanaAsset
 from .investigations import enqueue
 from .providers import COINGECKO, ProviderConfig
 from .transport import ProviderError, request_json
@@ -18,6 +18,21 @@ POLL = 60
 WINDOW = 15 * 60
 TOLERANCE = 60
 MAX_GAP = 150
+
+
+def monitoring_status(asset):
+    """Expose the actual feed coverage independently of the displayed chart range."""
+    policy = MonitoringPolicy.objects.filter(detection_enabled=True).first()
+    if not policy:
+        return {"state": "off"}
+    samples = DetectionState.objects.filter(asset=asset).values_list("samples", flat=True).first()
+    result = {"state": "waiting", "threshold_pct": float(policy.threshold_pct),
+              "window_seconds": WINDOW, "covered_seconds": 0}
+    if not samples or not 0 <= now().timestamp() - samples[-1][0] <= MAX_GAP:
+        return result
+    covered = min(WINDOW, samples[-1][0] - samples[0][0])
+    return {**result, "state": "watching" if covered == WINDOW else "collecting",
+            "covered_seconds": covered}
 
 
 def ingest(asset, quote, received, threshold):
@@ -69,7 +84,7 @@ def poll():
         Q(next_poll__isnull=True) | Q(next_poll__lte=clock))
     # One atomic claim shared by concurrent processes, including after restarts.
     lease = clock + timedelta(seconds=POLL)
-    if not due.exists() or not due.update(next_poll=lease):
+    if not due.exists() or not PriceSubscription.has_viewers() or not due.update(next_poll=lease):
         return 0
     active = SolanaAsset.objects.filter(active=True, listed=True)
     ids = list(active.values_list("pk", flat=True))
@@ -82,7 +97,7 @@ def poll():
     owner = MonitoringPolicy.objects.filter(detection_enabled=True, next_poll=lease)
     count = 0
     for group in batched(ids, 50):
-        if not owner.exists():
+        if not owner.exists() or not PriceSubscription.has_viewers():
             break
         query = urlencode({"ids": ",".join(group), "vs_currencies": "usd", "include_last_updated_at": "true"})
         with measure(None, "monitoring"):
@@ -90,7 +105,7 @@ def poll():
         received = int(now().timestamp())
         with transaction.atomic():
             # Acquire the SQLite writer lock before reading state, and recheck the lease.
-            if not owner.update(next_poll=lease):
+            if not owner.update(next_poll=lease) or not PriceSubscription.has_viewers():
                 break
             policy = owner.get()
             for asset in active.filter(pk__in=group):

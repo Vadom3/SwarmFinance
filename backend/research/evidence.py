@@ -44,7 +44,7 @@ def observations(text, assets):
     markers = {match[1].upper(): match for match in MARKER.finditer(text)}
     for asset in assets:
         if saved:
-            report = ChartReport.objects.filter(pk=int(saved[1]), asset=asset, status="answered",
+            report = ChartReport.objects.filter(pk=int(saved[1]), asset=asset, status__in=["answered", "partial"],
                                                 asset__listed=True).first()
             if report:
                 data = report.evidence

@@ -8,7 +8,7 @@ from django.utils import timezone
 from rest_framework.test import APITestCase
 
 from .charts import MINUTE, run_chart
-from .models import ChartReport, MonitoringPolicy, UsageEvent
+from .models import ChartReport, MonitoringPolicy, PriceSubscription, UsageEvent
 from .providers import ProviderConfig
 from .transport import ProviderError
 from .worker import run_once
@@ -39,7 +39,11 @@ class UsageTests(APITestCase):
 
     def send(self, host, path, headers, body):
         if host == "api.openai.com":
-            return response("tools" in json.loads(body))
+            payload = json.loads(body)
+            result = response("tools" in payload)
+            if "max_tool_calls" in payload:
+                result["output"][0]["content"] = [{"type": "output_text", "text": "NONE\nMARKET Result"}]
+            return result
         end = int(timezone.now().timestamp() * 1000)
         return {"prices": [[end - 5 * i * MINUTE, 100 + i] for i in range(289)]}
 
@@ -69,6 +73,7 @@ class UsageTests(APITestCase):
         run_chart()
         stats = self.stats("charts")
         self.assertEqual((stats["completed"], stats["openai"], stats["gecko"]), (1, 1, 2))
+        self.assertEqual(stats["searches"], 1)
         self.client.force_login(self.other)
         self.client.post(path)
         self.assertIsNone(run_chart())
@@ -77,6 +82,7 @@ class UsageTests(APITestCase):
         self.assertEqual(self.http.call_count, 3)
 
     def test_automation_off_then_staff_only(self):
+        PriceSubscription.objects.create(user=self.owner)
         ChartReport.objects.create(asset_id="solana", symbol="SOL", minutes=15, language="en", observed_ms=1,
                                    evidence={}, automatic=True)
         MonitoringPolicy.objects.update_or_create(pk=1, defaults={"enabled": False})

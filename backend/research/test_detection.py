@@ -3,11 +3,12 @@ from io import StringIO
 from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
 
+from django.contrib.auth import get_user_model
 from django.core.management import call_command
 from django.test import TestCase
 
-from .detection import poll
-from .models import ChartReport, DetectionState, MonitoringPolicy, MovementEvent, SolanaAsset, UsageEvent
+from .detection import monitoring_status, poll
+from .models import ChartReport, DetectionState, MonitoringPolicy, MovementEvent, PriceSubscription, SolanaAsset, UsageEvent
 from .providers import ProviderConfig
 from .transport import ProviderError
 
@@ -22,6 +23,24 @@ class FeedTests(TestCase):
         self.policy = MonitoringPolicy.objects.filter(pk=1)
         self.policy.update(detection_enabled=True)
 
+        self.subscriber = get_user_model().objects.create_user("subscriber")
+        PriceSubscription.objects.create(user=self.subscriber)
+
+    def test_shared_polling_stops_at_last_active_subscriber(self):
+        other = get_user_model().objects.create_user("other")
+        PriceSubscription.objects.create(user=other)
+        self.tick(0)
+        self.http.assert_called_once()
+        PriceSubscription.objects.filter(user=other).delete()
+        self.tick(1)
+        self.assertEqual(self.http.call_count, 2)
+        self.subscriber.is_active = False
+        self.subscriber.save()
+        self.tick(2)
+        PriceSubscription.objects.all().delete()
+        self.tick(3)
+        self.assertEqual(self.http.call_count, 2)
+
     def tick(self, minute, sol=100, bonk=100, age=0):
         self.clock.return_value = self.base + timedelta(minutes=minute)
         stamp = int(self.clock.return_value.timestamp()) - age
@@ -30,6 +49,23 @@ class FeedTests(TestCase):
             for coin, price in (("solana", sol), ("bonk", bonk), ("dogwifcoin", 10))
         }
         return poll()
+
+    def test_bonk_warmup_and_stale_feed_without_analysis(self):
+        coin = SolanaAsset.objects.get(pk="bonk")
+        self.assertEqual(monitoring_status(coin)["state"], "waiting")
+        for i in range(5):
+            self.tick(i)
+        self.assertEqual(monitoring_status(coin), {
+            "state": "collecting", "covered_seconds": 240, "window_seconds": 900, "threshold_pct": 3,
+        })
+        for i in range(5, 16):
+            self.tick(i)
+        self.assertEqual(monitoring_status(coin)["state"], "watching")
+        self.assertFalse(ChartReport.objects.exists())
+        self.clock.return_value += timedelta(minutes=3)
+        self.assertEqual(monitoring_status(coin)["state"], "waiting")
+        self.policy.update(detection_enabled=False)
+        self.assertEqual(monitoring_status(coin), {"state": "off"})
 
     def test_browserless_replay_and_restart(self):
         for minute in range(15):

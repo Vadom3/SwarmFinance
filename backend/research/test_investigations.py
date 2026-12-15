@@ -11,7 +11,8 @@ from .charts import run_chart
 from .detection import ingest
 from .evidence import observations
 from .investigations import enqueue
-from .models import ChartReport, MonitoringPolicy, MovementEvent, SolanaAsset, UsageEvent
+from .interpretation import interpret, movement_facts
+from .models import ChartReport, MonitoringPolicy, MovementEvent, PriceSubscription, SolanaAsset, UsageEvent
 from .providers import ProviderConfig
 from .transport import ProviderError
 
@@ -32,7 +33,9 @@ class InvestigationTests(APITestCase):
         self.end = timezone.now().replace(second=0, microsecond=0)
         self.ms = int(self.end.timestamp() * 1000)
         self.path = "/api/charts/SOL/15/"
-        self.client.force_login(get_user_model().objects.create_user("reader"))
+        reader = get_user_model().objects.create_user("reader")
+        PriceSubscription.objects.create(user=reader)
+        self.client.force_login(reader)
         self.enterContext(patch("research.providers.ProviderConfig.load",
                                 return_value=ProviderConfig("pro", "fake", "fake", "gpt-4o-mini")))
         self.http = self.enterContext(patch("research.transport._send", return_value=search("NONE")))
@@ -45,6 +48,94 @@ class InvestigationTests(APITestCase):
             stamp = self.ms // 1000 - (15 - minute) * 60
             ingest(asset, {"last_updated_at": stamp, "usd": 100 if minute < 15 else 104}, stamp, 3)
         return MovementEvent.objects.get(asset=asset)
+
+    def test_manual_search_uses_step_cutoff_and_reuses_cited_report(self):
+        self.policy.update(enabled=False, daily_event_limit=0)
+        self.client.post(self.path)
+        report = ChartReport.objects.get()
+        report.evidence["move"] = {"from_ms": self.ms - 600000, "to_ms": self.ms - 300000}
+        report.save()
+        stamp = (self.end - timedelta(minutes=8)).strftime("%Y-%m-%dT%H:%MZ")
+        self.http.return_value = search(stamp + " | Listing could increase demand", ["https://example.org/news"])
+        run_chart()
+        body = json.loads(self.http.call_args.args[3])
+        self.assertEqual(body["max_tool_calls"], 1)
+        self.assertEqual(body["tool_choice"], "required")
+        self.assertEqual((self.end - timedelta(minutes=5)).isoformat(), json.loads(body["input"])["end_utc"])
+        chart = self.client.post(self.path).json()
+        self.assertEqual(chart["report"]["findings"], chart["history"][0]["findings"])
+        self.assertIn("demand", chart["report"]["findings"][0]["text"])
+        self.assertIsNone(run_chart())
+        self.http.assert_called_once()
+
+    def test_manual_rejects_news_after_step_even_within_chart(self):
+        self.client.post(self.path)
+        report = ChartReport.objects.get()
+        report.evidence["move"] = {"from_ms": self.ms - 600000, "to_ms": self.ms - 300000}
+        report.save()
+        stamp = (self.end - timedelta(minutes=2)).strftime("%Y-%m-%dT%H:%MZ")
+        self.http.return_value = search(stamp + " | Too late", ["https://example.org/news"])
+        run_chart()
+        saved = self.client.get(self.path).json()["report"]
+        self.assertEqual(saved["status"], "partial")
+        self.assertEqual(saved["findings"], [])
+
+    def test_uncited_price_recap_is_never_used_as_a_cause_or_rebilled(self):
+        self.client.post(self.path)
+        self.http.return_value = search("## Stock market information\nUnsupported price recap -90%")
+        run_chart()
+        chart = self.client.post(self.path).json()
+        self.assertEqual(chart["report"]["status"], "partial")
+        self.assertEqual(chart["report"]["findings"], [])
+        self.assertIn("+1.000%", chart["report"]["answer"])
+        self.assertNotIn("-90%", chart["report"]["answer"])
+        self.assertEqual(chart["history"][0]["status"], "partial")
+        self.assertIsNone(run_chart())
+        self.http.assert_called_once()
+
+    def test_analysis_survives_no_news_and_compounds_returns(self):
+        self.client.post(self.path)
+        report = ChartReport.objects.get()
+        report.evidence.update(symbol="SOL", change_pct=-1, last=99,
+                               move={"from_ms": self.ms-600000, "to_ms": self.ms-300000,
+                                     "change_pct": -10, "after_change_pct": 12, "outcome": "reversed"})
+        report.save()
+        self.http.return_value = search("NONE\nREAD | The reversal weakens the case for a persistent sell-off.")
+        run_chart()
+        query = json.loads(json.loads(self.http.call_args.args[3])["input"])["measurements"]
+        self.assertAlmostEqual(query["net_since_start_pct"], .8)
+        self.assertAlmostEqual(query["before_pct"], (0.99/1.008-1)*100)
+        result = self.client.get(self.path).json()["report"]
+        self.assertIn("+0.800%", result["analysis"][0])
+        self.assertIn("earlier trading", result["analysis"][1])
+        self.assertIn("reversal", result["evidence"]["analyst_note"])
+        self.assertFalse(result["findings"])
+        self.http.assert_called_once()
+
+    def test_markdown_and_explicit_utc_offset(self):
+        self.client.post(self.path)
+        stamp = (self.end - timedelta(minutes=1)).isoformat()
+        self.http.return_value = search("- **" + stamp + "** | Announcement", ["https://example.org/new"])
+        run_chart()
+        self.assertEqual(self.client.get(self.path).json()["report"]["findings"][0]["text"], "Announcement")
+
+    def test_partial_recovery_and_continuation_use_observed_endpoints(self):
+        data = {"symbol": "SOL", "end_ms": 900000, "change_pct": -5.5,
+                "move": {"from_ms": 0, "to_ms": 300000, "change_pct": -10,
+                         "after_change_pct": 5, "outcome": "partial"}}
+        self.assertIn("-5.500%", interpret(data, [], "en")[0])
+        data["move"].update(after_change_pct=-5, outcome="continued")
+        data["change_pct"] = -14.5
+        self.assertIn("-14.500%", interpret(data, [], "en")[0])
+        data["pool"] = {"buys": 0, "sells": 0}
+        self.assertNotIn("sell_share_pct", movement_facts(data, []))
+
+    def test_dated_news_with_dash_and_verified_link(self):
+        self.client.post(self.path)
+        stamp = (self.end - timedelta(minutes=2)).strftime("%Y-%m-%d %H:%M UTC")
+        self.http.return_value = search(stamp + " — Update", ["https://example.org/update"])
+        run_chart()
+        self.assertEqual(self.client.get(self.path).json()["report"]["findings"][0]["text"], "Update")
 
     def test_second_event_waits_and_manual_request_remains_independent(self):
         event = self.trigger()
@@ -78,7 +169,7 @@ class InvestigationTests(APITestCase):
         run_chart()
         body = json.loads(self.http.call_args.args[3])
         self.assertEqual(body["max_tool_calls"], 1)
-        self.assertEqual(json.loads(body["input"])["change_pct"], 4)
+        self.assertEqual(json.loads(body["input"])["direction"], "rise")
         first = self.client.get(self.path).json()["history"][0]
         self.assertEqual(first["findings"][0]["text"], "Update")
         self.assertEqual(len(first["findings"][0]["sources"]), 5)

@@ -46,6 +46,15 @@ class MonitoringPolicy(models.Model):
         return "Automatic chart research"
 
 
+class PriceSubscription(models.Model):
+    """One opt-in per account, independent of the platform's automation policy."""
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, primary_key=True)
+
+    @classmethod
+    def has_viewers(cls):
+        return cls.objects.filter(user__is_active=True).exists()
+
+
 class SolanaAsset(models.Model):
     coin_id = models.CharField(max_length=180, primary_key=True)
     symbol = models.CharField(max_length=100, db_index=True)
