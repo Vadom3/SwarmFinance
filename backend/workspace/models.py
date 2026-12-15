@@ -7,6 +7,7 @@ class Profile(models.Model):
     language = models.CharField(max_length=2, default="en", choices=[("en", "English"), ("uk", "Українська"), ("pl", "Polski")])
     avatar = models.PositiveSmallIntegerField(default=0)
     names = models.JSONField(default=dict)
+    wallet_address = models.CharField(max_length=44, blank=True, default="")
 
 
 class Chat(models.Model):

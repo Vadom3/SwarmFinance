@@ -23,7 +23,29 @@ class Preferences(serializers.ModelSerializer):
 
     class Meta:
         model = Profile
-        fields = ("language", "avatar", "names")
+        fields = ("language", "avatar", "names", "wallet_address")
+
+    def validate_wallet_address(self, value):
+        if not value:
+            return ""
+        alphabet = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
+        number = 0
+        for char in value:
+            digit = alphabet.find(char)
+            if digit < 0:
+                raise serializers.ValidationError("Invalid Base58 address.")
+            number = number * 58 + digit
+        leading_zeros = len(value) - len(value.lstrip("1"))
+        if leading_zeros + (number.bit_length() + 7) // 8 != 32:
+            raise serializers.ValidationError("Expected a 32-byte Solana address.")
+        return value
+
+    def update(self, instance, validated_data):
+        # A concurrent avatar or language update must preserve the wallet.
+        for field, value in validated_data.items():
+            setattr(instance, field, value)
+        instance.save(update_fields=list(validated_data))
+        return instance
 
     def validate_names(self, value):
         if set(value).difference(ROLES):

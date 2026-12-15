@@ -8,7 +8,7 @@ export function WalletPanel({ wallet, t }: { wallet: ReturnType<typeof useSolana
   return <section className="walletPanel">
     <h2><Wallet size={19}/> {t.walletTitle}</h2>
     <p>{t.walletHint}</p>
-    {connection ? <>
+    {wallet.saving ? <p role="status">{t.walletSaving}</p> : connection ? <>
       <div role="status"><strong>{connection.provider.name}</strong><code dir="ltr">{connection.address}</code></div>
       <Button onClick={wallet.disconnect}>{t.walletDisconnect}</Button>
     </> : pending ? <>
@@ -16,6 +16,10 @@ export function WalletPanel({ wallet, t }: { wallet: ReturnType<typeof useSolana
       {wallet.openApp && <Button variant="action" onClick={wallet.openApp}>{t.openMetaMask}</Button>}
       <Button onClick={wallet.cancel}>{t.walletCancel}</Button>
     </> : <>
+      {wallet.saved && <>
+        <div role="status"><strong>{t.walletSaved}</strong><code dir="ltr">{wallet.saved}</code></div>
+        <Button onClick={wallet.disconnect}>{t.walletForget}</Button>
+      </>}
       <Button variant="action" onClick={() => wallet.connect(metaMask)}>
         {!metaMask && <QrCode size={18}/>} {t.walletConnect} · MetaMask
       </Button>

@@ -11,18 +11,22 @@ for (const language of ['en', 'uk', 'pl'] as const) for (const width of [360, 12
     const address = base58.encode(new Uint8Array(32).fill(17))
     await page.setViewportSize({ width, height: 800 })
     const requests: string[] = []
+    let saved = ''
     await page.route('**/*', route => {
       const request = route.request()
       const path = new URL(request.url()).pathname
       if (path === '/' || path.startsWith('/assets/')) {
         return route.fulfill({ path: resolve('dist', path === '/' ? 'index.html' : path.slice(1)) })
       }
-      requests.push(request.url() + request.postData() + JSON.stringify(request.headers()))
+      if (path === '/api/profile/' && request.method() === 'PATCH') {
+        expect(request.postDataJSON()).toEqual({ wallet_address: saved ? '' : address })
+        saved = request.postDataJSON().wallet_address
+      } else requests.push(request.url() + request.postData() + JSON.stringify(request.headers()))
       const area = { completed: 3, openai: 4, inputs: 100, cached: 10, outputs: 20, searches: 1, gecko: 2,
         cache_hits: 0, failures: 0, nano_usd: 1000000, priced: 1, unknown: 0, x: 0 }
       const data: Record<string, unknown> = {
         '/api/auth/session/': { username: 'demo', csrfToken: 'test' },
-        '/api/profile/': { names: {}, language, avatar: 0 },
+        '/api/profile/': { names: {}, language, avatar: 0, wallet_address: saved },
         '/api/chats/': [],
         '/api/profile/usage/': { days: 7, start: '2026-12-09T00:00:00Z', as_of: '2026-12-15T12:00:00Z',
           areas: { chat: area, charts: { ...area, completed: 2 } }, series: [] },
@@ -77,9 +81,39 @@ for (const language of ['en', 'uk', 'pl'] as const) for (const width of [360, 12
     await expect(wallet.locator('code')).toHaveText(address)
     await page.evaluate(() => window.dispatchEvent(new Event('revoke')))
     await expect(wallet).toContainText(t.walletRevoked)
+    await expect(wallet).toContainText(t.walletSaved)
     await connect.click()
     await button(t.walletDisconnect).click()
     await expect(page.locator('body')).toHaveAttribute('data-disconnected', 'yes')
+    await expect(wallet).not.toContainText(address)
+    await connect.click()
+    await expect(wallet.locator('code')).toHaveText(address)
+    await page.reload()
+    await button(t.profile).click()
+    await expect(wallet).toContainText(t.walletSaved)
+    await expect(wallet.locator('code')).toHaveText(address)
+    await page.evaluate(address => {
+      const chains = ['solana:mainnet']
+      const provider = { name: 'Authorized', chains,
+        accounts: [{ chains, address, publicKey: new Uint8Array(32).fill(17) }],
+        features: {
+          'standard:connect': { connect: () => { throw Error('Unexpected pairing') } },
+          'standard:disconnect': { disconnect: async () => {} },
+          'standard:events': { on: () => () => {} },
+        } }
+      window.dispatchEvent(new CustomEvent('wallet-standard:register-wallet', {
+        detail: ({ register }: { register: Function }) => register(provider),
+      }))
+    }, address)
+    await expect(button(t.walletDisconnect)).toBeVisible()
+    await expect(wallet).toContainText('Authorized')
+    await page.reload()
+    await button(t.profile).click()
+    await button(t.walletForget).click()
+    await expect(wallet.locator('code')).toHaveCount(0)
+    await expect(button(t.walletConnect + ' · MetaMask')).toBeVisible()
+    await page.reload()
+    await button(t.profile).click()
     await expect(wallet).not.toContainText(address)
     await button(t.chat).click()
     await expect(button(t.help)).toBeVisible()

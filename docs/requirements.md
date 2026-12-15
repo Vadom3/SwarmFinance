@@ -49,7 +49,7 @@ The [product concept](../PRODUCT_CONCEPT.md) defines three required scenarios. T
 | --- | --- | --- |
 | MVP-16 | Users register and sign in with a username and password. | Register, sign out, verify that an incorrect password fails, and sign in again to reach AI Chat. |
 | MVP-17 | Save all main and event conversations to the user's account. | Start both types of chat on a phone. Sign in from another browser, reopen both, and continue with context. Verify a different account cannot read either conversation, including via a direct link. |
-| MVP-18 | Signed-in users can connect and disconnect a Solana wallet from Profile. Wallet use is optional. MetaMask is an example to validate. | Check chat access without a wallet. Cancel a request, then connect, verify the Solana address, disconnect, and confirm the account and chats remain accessible. Repeat on supported phone and desktop browsers. |
+| MVP-18 | Profile remembers one optional public Solana address across sessions and distinguishes saved addresses from live connections. | Connect, reload, sign out and return. Verify the address survives, stays private to the account and clears on explicit disconnect or removal. Check chat access without a wallet. Repeat on phone and desktop with MetaMask. |
 | MVP-19 | Authorized administrators use Django Admin to manage token listings, inspect tasks, errors and API usage, and request a manual analysis. | Trigger analysis for a listed token, inspect the task and usage, and check a failed task's error. Verify ordinary accounts cannot access these controls. |
 
 Personal cost tracking in Profile is required. Daily quotas are optional for the private MVP. Purchases, subscriptions and payment processing are outside this release.

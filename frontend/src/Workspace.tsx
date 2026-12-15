@@ -20,8 +20,8 @@ type Overlay = 'history' | 'picker' | 'tokens' | { editing: Agent }
 
 export function Workspace({ username, token, logo, logout }: Props) {
   const workspace = useWorkspace(token)
-  const wallet = useSolanaWallet()
   const { profile, thread, chats, t, busy, error, team, update } = workspace
+  const wallet = useSolanaWallet(profile?.wallet_address, wallet_address => update({ wallet_address }))
   const [tab, setTab] = useState<Tab>('chat')
   const [overlay, setOverlay] = useState<Overlay>()
   const [help, setHelp] = useState(false)

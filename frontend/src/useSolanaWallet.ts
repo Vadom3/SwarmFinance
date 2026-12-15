@@ -5,7 +5,7 @@ import type { StandardConnectFeature, StandardDisconnectFeature, StandardEventsF
 import { base58 } from '@scure/base'
 
 type Provider = WalletWithFeatures<StandardConnectFeature & StandardEventsFeature & StandardDisconnectFeature>
-type Notice = 'walletCancelled' | 'walletError' | 'walletDetached' | 'walletRevoked'
+type Notice = 'walletCancelled' | 'walletError' | 'walletDetached' | 'walletRevoked' | 'walletMismatch' | 'walletSaveError'
 
 function compatible(wallet: Wallet): wallet is Provider {
   const { features } = wallet
@@ -18,7 +18,8 @@ function addressOf(accounts: readonly WalletAccount[]) {
     account.publicKey.length === 32 && base58.encode(Uint8Array.from(account.publicKey)) === account.address)?.address
 }
 
-export function useSolanaWallet() {
+export function useSolanaWallet(saved: string | undefined, save: (address: string) => Promise<boolean>) {
+  const [saving, setSaving] = useState(false)
   const [providers, setProviders] = useState<Provider[]>([])
   const [pending, setPending] = useState<string>()
   const remote = useRef(false)
@@ -69,8 +70,29 @@ export function useSolanaWallet() {
     }
   }, [])
 
+  function watch(provider: Provider, address: string, id: number) {
+    active.current = provider
+    unsubscribe.current = provider.features['standard:events'].on('change', change => {
+      if (id !== revision.current) return
+      if (!compatible(provider) || change.accounts && addressOf(change.accounts) !== address) clear('walletRevoked')
+    })
+  }
+
+  useEffect(() => {
+    // Only resume access already exposed by the wallet. Never start a pairing on load.
+    if (!saved || active.current || remote.current || notice || saving) return
+    for (const provider of providers) {
+      try {
+        if (addressOf(provider.accounts) !== saved) continue
+        watch(provider, saved, ++revision.current)
+        setConnection({ provider, address: saved })
+        return
+      } catch { clear('walletError'); return }
+    }
+  }, [saved, providers, notice, saving])
+
   async function connect(selected?: Provider) {
-    if (active.current || remote.current) return
+    if (active.current || remote.current || saving) return
     remote.current = !selected
     const id = ++revision.current
     setNotice(undefined)
@@ -88,12 +110,25 @@ export function useSolanaWallet() {
       if (id !== revision.current) return
       const address = addressOf(accounts)
       if (!address) return clear(accounts.length ? 'walletError' : 'walletCancelled')
-      unsubscribe.current = provider.features['standard:events'].on('change', change => {
-        if (id !== revision.current) return
-        if (!compatible(provider) || change.accounts && addressOf(change.accounts) !== address) clear('walletRevoked')
-      })
-      setConnection({ provider, address })
+      if (saved && address !== saved) {
+        clear('walletMismatch')
+        void provider.features['standard:disconnect'].disconnect().catch(() => {})
+        return
+      }
+      watch(provider, address, id)
       finishPairing()
+      if (!saved) {
+        setSaving(true)
+        const ok = await save(address)
+        setSaving(false)
+        if (id !== revision.current) return
+        if (!ok) {
+          clear('walletSaveError')
+          void provider.features['standard:disconnect'].disconnect().catch(() => {})
+          return
+        }
+      }
+      setConnection({ provider, address })
     } catch (error) {
       if (id === revision.current) clear((error as {code?: number})?.code === 4001 ||
         (error instanceof Error && /cancel|reject|declin|denied/i.test(error.message)) ? 'walletCancelled' : 'walletError')
@@ -101,6 +136,11 @@ export function useSolanaWallet() {
   }
 
   async function disconnect() {
+    if (saving) return
+    setSaving(true)
+    const ok = await save('')
+    setSaving(false)
+    if (!ok) return setNotice('walletSaveError')
     const provider = active.current
     clear()
     const id = revision.current
@@ -116,5 +156,5 @@ export function useSolanaWallet() {
   }
 
   const openApp = link ? () => window.location.assign(link) : undefined
-  return { providers, metaMask, pending, connection, notice, connect, disconnect, cancel, openApp }
+  return { saved, saving, providers, metaMask, pending, connection, notice, connect, disconnect, cancel, openApp }
 }

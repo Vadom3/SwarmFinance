@@ -1,8 +1,16 @@
 # SwarmFinance release checks
 
-The Stage 10.1 candidate has local test coverage. Hosted acceptance remains open. Browser fixtures simulate providers. The MetaMask tests run the SDK with external connections blocked. These checks cannot establish real wallet compatibility, data freshness or AI answer quality.
+## PythonAnywhere smoke test · 2026-12-15
+
+Stage 10.1 (`b0de27a`) passed the hosted smoke test. After an on-host SQLite backup and code snapshot, both migrations applied and all 76 release files matched the archive. The Always-on worker answered a queued clarification without provider calls. Personal monitoring and paid automatic investigations were off.
+
+The signed-in site displayed SOL, BONK and WIF charts, chat history, the event panel, usage and the MetaMask button. Paid generation, web search and physical wallet pairing remain unverified. Local browser tests block external wallet connections.
+
+Storage reached 96% of the 1 GB quota. Check available space before the next backup or deployment.
 
 ## Local verification
+
+The wallet persistence fix requires `workspace.0004_profile_wallet_address` before serving the new build. Existing users connect once to populate the previously empty field. Django tests cover sign-in, isolation, validation and removal. Offline Edge tests cover reload with no wallet, restoration from an authorized provider and removal across reloads in all three languages. Repeat with a real phone after deployment.
 
 Run from the repository root in PowerShell with the project virtual environment installed.
 

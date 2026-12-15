@@ -519,6 +519,10 @@ components:
       properties:
         language: { type: string, enum: [en, uk, pl] }
         avatar: { type: integer, minimum: 0, maximum: 4, description: Zero clears the avatar }
+        wallet_address:
+          type: string
+          maxLength: 44
+          description: Public Solana address encoding 32 bytes in Base58. An empty string removes it. No proof of ownership or access rights.
         names:
           type: object
           description: Replaces all personalized names

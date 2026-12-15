@@ -113,7 +113,9 @@ export function useWorkspace(token: string, embedded?: Embedded) {
   }
 
   const update = (patch: Partial<Profile>) => run(async () => {
-    setProfile(await api<Profile>('profile/', 'PATCH', patch))
+    const saved = await api<Profile>('profile/', 'PATCH', patch)
+    if ('wallet_address' in patch && saved.wallet_address !== patch.wallet_address) throw new Error('Wallet update failed')
+    setProfile(current => current && { ...current, ...patch })
   })
 
   const open = (id: number) => run(async () => {

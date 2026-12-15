@@ -16,13 +16,33 @@ class WorkspaceTests(APITestCase):
         self.client.patch("/api/profile/", {"language": "uk", "names": {"market": "Max"}}, format="json")
         self.client.force_login(self.other)
         self.assertEqual(self.client.get("/api/chats/").json(), [])
-        self.assertEqual(self.client.get("/api/profile/").json(), {"language": "en", "avatar": 0, "names": {}})
+        self.assertEqual(self.client.get("/api/profile/").json(), {"language": "en", "avatar": 0, "names": {}, "wallet_address": ""})
         self.assertEqual(self.client.get(path).status_code, 404)
         self.assertEqual(self.client.patch(path, {"pinned": True}, format="json").status_code, 404)
         self.assertEqual(self.client.post(path + "messages/", {"text": "X"}, format="json").status_code, 404)
         self.assertEqual(self.client.delete(path).status_code, 404)
         self.assertEqual(Message.objects.count(), 1)
         self.assertFalse(Chat.objects.get().pinned)
+
+    def test_wallet_survives_login_and_is_private_and_removable(self):
+        path = "/api/profile/"
+        address = "So11111111111111111111111111111111111111112"
+
+        def save(value):
+            return self.client.patch(path, {"wallet_address": value}, format="json")
+
+        self.assertEqual(save(address).status_code, 200)
+        for invalid in ("1" * 31, "1" * 33, "0" * 32, "z" * 44, None):
+            self.assertEqual(save(invalid).status_code, 400)
+        self.client.logout()
+        self.assertEqual(save("").status_code, 403)
+        self.client.force_login(self.other)
+        self.assertEqual(self.client.get(path).json()["wallet_address"], "")
+        self.client.force_login(self.owner)
+        self.client.patch(path, {"avatar": 2}, format="json")
+        self.assertEqual(self.client.get(path).json()["wallet_address"], address)
+        self.assertEqual(save("").status_code, 200)
+        self.assertEqual(self.client.get(path).json()["wallet_address"], "")
 
     def test_history(self):
         for text in ("   ", "a" * 4001):
