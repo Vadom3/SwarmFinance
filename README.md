@@ -50,7 +50,21 @@ Open **Profile → Usage and costs** for today's hourly estimates or daily total
 
 Tracking starts with the usage migration. Prior usage is unavailable. The USD subtotal estimates standard GPT-4o mini calls and web searches. Calls with unknown prices or missing token data are excluded and counted separately. No purchase or payment is required. See the [calculation and limitations](docs/architecture.md#usage-accounting).
 
-For staff access, use an authorized Django administrator at `http://127.0.0.1:8000/admin/`. To provision the first local administrator, run `.\.venv\Scripts\python.exe backend/manage.py createsuperuser` in the configured Django environment. **Usage events** shows filtered records and totals. **Monitoring policies** controls whether the worker can process automatic chart jobs. This defaults to off. A scheduler is still pending. Manual requests remain available.
+For staff access, use an authorized Django administrator at `http://127.0.0.1:8000/admin/`. To provision the first local administrator, run `.\.venv\Scripts\python.exe backend/manage.py createsuperuser` in the configured Django environment. **Usage events** shows filtered records and totals. Manual requests remain available when automation is off.
+
+### Price monitoring
+
+After migration, both switches in **Monitoring policies** default to off. **Detection enabled** permits CoinGecko polling. **Enabled** separately permits automatic AI report processing. Leave the AI switch off. Detection saves events without scheduling investigations.
+
+To run the feed after approving the polling cost, set **Threshold pct** (trial default 3), turn on **Detection enabled** and run one process from the project root using the same environment and database as Django.
+
+```powershell
+.\.venv\Scripts\python.exe backend/manage.py monitor_prices
+```
+
+The browser can close. The process must stay running. Use `--once` for a single due check. Allow at least 15 minutes of fresh samples. Inspect **Movement events** for rises and falls and filter **Usage events** by Monitoring for API calls. Stop with Ctrl+C or turn off detection. A long gap requires fresh history.
+
+With SOL, BONK and WIF together, the feed uses at most 1,440 CoinGecko requests per 24 hours at one poll per minute. [Detection rules](docs/architecture.md#background-analysis) cover timing and duplicates. Run `.\.venv\Scripts\python.exe backend/manage.py test research.test_detection` for an offline replay.
 
 ### Search in Chat
 

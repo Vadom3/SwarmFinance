@@ -1,4 +1,7 @@
+from decimal import Decimal
+
 from django.conf import settings
+from django.core.validators import MinValueValidator
 from django.db import models
 from django.utils import timezone
 
@@ -28,6 +31,11 @@ class UsageEvent(models.Model):
 
 class MonitoringPolicy(models.Model):
     enabled = models.BooleanField(default=False, help_text="Allow scheduled chart reports to use AI.")
+    detection_enabled = models.BooleanField(default=False, help_text="Poll CoinGecko without AI every minute.")
+    threshold_pct = models.DecimalField(max_digits=6, decimal_places=2, default=3,
+                                        validators=[MinValueValidator(Decimal("0.01"))],
+                                        help_text="Absolute 15-minute change in percent.")
+    next_poll = models.DateTimeField(null=True, editable=False)
 
     class Meta:
         constraints = [models.CheckConstraint(condition=models.Q(pk=1), name="single_monitoring_policy")]
@@ -50,6 +58,30 @@ class SolanaAsset(models.Model):
 
     def __str__(self):
         return f"{self.name} ({self.symbol})"
+
+
+class DetectionState(models.Model):
+    asset = models.OneToOneField(SolanaAsset, primary_key=True, on_delete=models.CASCADE)
+    samples = models.JSONField(default=list)
+    direction = models.CharField(max_length=4, blank=True)
+    last_trigger = models.PositiveBigIntegerField(null=True)
+    last_direction = models.CharField(max_length=4, blank=True)
+
+
+class MovementEvent(models.Model):
+    asset = models.ForeignKey(SolanaAsset, on_delete=models.PROTECT)
+    direction = models.CharField(max_length=4, choices=[("rise", "Rise"), ("fall", "Fall")])
+    start = models.DateTimeField()
+    end = models.DateTimeField(db_index=True)
+    open_usd = models.FloatField()
+    close_usd = models.FloatField()
+    change_pct = models.FloatField()
+    threshold_pct = models.FloatField()
+    samples = models.JSONField()
+    created = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["asset", "end"], name="one_movement_per_sample")]
 
 
 class ChartReport(models.Model):

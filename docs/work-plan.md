@@ -6,12 +6,14 @@ The [37 MVP requirements](requirements.md) define acceptance. Steps 1–7 cover 
 
 - Local accounts, personal chat history, agent cards, direct mentions, parallel research, web citations and saved replies are connected. See the [workspace checks](../frontend/tests/workspace.spec.ts) and [queue tests](../backend/research/test_attempts.py).
 - SOL, BONK and WIF have live CoinGecko charts for 15 minutes, one hour and one day. The current pulse marker identifies the largest observed step. Manual reports use market data. A marker can draft a web research question in Chat.
-- Continuous detection, automatic news attribution, autonomous candidate discovery and production operation still need implementation or verification.
+- Automatic event investigations, news attribution, autonomous candidate discovery and production operation still need implementation or verification.
 - Step 1 is implemented locally. [Usage tests](../backend/research/test_usage.py) cover account isolation, UTC ranges, automatic job control, failures and report reuse. A temporary live SOL run recorded three Chat model calls, one search and one chart model call. Repeating the chart request added no AI call. The [calculation](architecture.md#usage-accounting) estimates provider usage and still needs invoice reconciliation.
 
 - Step 2 is implemented locally. The [catalog checks](../backend/research/test_catalog.py) cover shared admin listings, stable identity, duplicate symbols and unlisted Chat access. A live Jupiter lookup returned hourly price observations. See [catalog refresh and listing instructions](../README.md#solana-catalog-and-shared-listings).
 
 - Step 3 is implemented locally. [Market checks](../backend/research/test_market.py) cover pool selection, unavailable metrics, rate limits, range changes and risk calculations. Live checks matched pool reserves and swap counts to CoinGecko for all nine SOL, BONK and WIF chart windows. Market Analyst compared SOL with unlisted JUP over one hour.
+
+- Step 4 is implemented locally and disabled by default. [Offline replay tests](../backend/research/test_detection.py) exercise distinct moves, restart suppression, gaps, unlisting and failures. Two isolated command runs in the same minute fetched SOL, BONK and WIF in one live CoinGecko call with zero AI calls. See [price monitoring](../README.md#price-monitoring).
 
 ## Presentation priorities
 
@@ -41,6 +43,6 @@ The [37 MVP requirements](requirements.md) define acceptance. Steps 1–7 cover 
 
 ## Cost and activation decisions
 
-- Start with SOL, BONK and WIF. Decide sampling cadence, movement threshold, repeat suppression interval and spending ceiling after step 1. The 15-minute window is fixed for the MVP.
+- Trial settings for SOL, BONK and WIF use one poll per minute, a 3% threshold and 15-minute same-direction suppression. The measurement window is fixed at 15 minutes. Confirm these settings and the spending ceiling before unattended activation.
 - Keep unattended paid research off until the owner approves those settings. Test the budget stop before enabling it. Manual research remains available. Record a blocked activation as pending for MVP-10.
 - Profile estimates show provider costs for information only. This release has no checkout, paid plans or credit purchases. Revisit pricing and customer-provided keys after measuring usage.

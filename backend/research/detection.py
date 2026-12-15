@@ -1,0 +1,95 @@
+"""Shared USD feed. Only provider observations can advance a detection window."""
+from datetime import datetime, timedelta, timezone
+from decimal import Decimal
+from itertools import batched
+from urllib.parse import urlencode
+
+from django.db import transaction
+from django.db.models import Q
+from django.utils.timezone import now
+
+from .models import DetectionState, MonitoringPolicy, MovementEvent, SolanaAsset
+from .providers import COINGECKO, ProviderConfig
+from .transport import ProviderError, request_json
+from .usage import measure
+
+POLL = 60
+WINDOW = 15 * 60
+TOLERANCE = 60
+MAX_GAP = 150
+
+
+def ingest(asset, quote, received, threshold):
+    if not isinstance(quote, dict):
+        return False
+    stamp, price = quote.get("last_updated_at"), quote.get("usd")
+    if (type(stamp) is not int or not received - MAX_GAP <= stamp <= received
+            or type(price) not in (int, float) or not 1e-100 <= price < 1e30):
+        return False
+    state, _ = DetectionState.objects.select_for_update().get_or_create(asset=asset)
+    points = state.samples
+    if points and stamp <= points[-1][0]:
+        return False
+    if points and stamp - points[-1][0] > MAX_GAP:
+        points = []
+        state.direction = ""
+    target = stamp - WINDOW
+    warmed_up = points and points[0][0] <= target
+    points = [p for p in points if p[0] >= target - MAX_GAP]
+    points.append([stamp, price])
+    state.samples = points
+    index = min(range(len(points)), key=lambda i: abs(points[i][0] - target))
+    start, opening = points[index]
+    created = False
+    if warmed_up and abs(start - target) <= TOLERANCE:
+        initial = Decimal(str(opening))
+        change = (Decimal(str(price)) - initial) * 100 / initial
+        direction = ("rise" if change > 0 else "fall") if abs(change) >= threshold else ""
+        cooling = (direction == state.last_direction and state.last_trigger is not None
+                   and stamp - state.last_trigger < WINDOW)
+        if direction and direction != state.direction and not cooling:
+            _, created = MovementEvent.objects.get_or_create(
+                asset=asset, end=datetime.fromtimestamp(stamp, timezone.utc),
+                defaults=dict(start=datetime.fromtimestamp(start, timezone.utc),
+                              direction=direction, change_pct=float(change), threshold_pct=float(threshold),
+                              open_usd=opening, close_usd=price, samples=points[index:]),
+            )
+            state.last_trigger, state.last_direction = stamp, direction
+        state.direction = direction
+    state.save()
+    return created
+
+
+def poll():
+    clock = now()
+    due = MonitoringPolicy.objects.filter(detection_enabled=True).filter(
+        Q(next_poll__isnull=True) | Q(next_poll__lte=clock))
+    # One atomic claim shared by concurrent processes, including after restarts.
+    lease = clock + timedelta(seconds=POLL)
+    if not due.exists() or not due.update(next_poll=lease):
+        return 0
+    active = SolanaAsset.objects.filter(active=True, listed=True)
+    ids = list(active.values_list("pk", flat=True))
+    if not ids:
+        return 0
+    config = ProviderConfig.load()
+    if config.plan not in COINGECKO or not config.gecko_key:
+        raise ProviderError("auth")
+    host, header = COINGECKO[config.plan]
+    owner = MonitoringPolicy.objects.filter(detection_enabled=True, next_poll=lease)
+    count = 0
+    for group in batched(ids, 50):
+        if not owner.exists():
+            break
+        query = urlencode({"ids": ",".join(group), "vs_currencies": "usd", "include_last_updated_at": "true"})
+        with measure(None, "monitoring"):
+            quotes = request_json(host, "/api/v3/simple/price?" + query, {header: config.gecko_key})
+        received = int(now().timestamp())
+        with transaction.atomic():
+            # Acquire the SQLite writer lock before reading state, and recheck the lease.
+            if not owner.update(next_poll=lease):
+                break
+            policy = owner.get()
+            for asset in active.filter(pk__in=group):
+                count += ingest(asset, quotes.get(asset.pk), received, policy.threshold_pct)
+    return count

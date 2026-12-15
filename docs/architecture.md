@@ -50,7 +50,7 @@ The [search module](../backend/research/search.py) resolves the per-message mode
 
 ## Research workflow
 
-**Charts.** The [chart service](../backend/research/charts.py) caches one [CoinGecko market chart](https://docs.coingecko.com/reference/coins-id-market-chart) per asset and server process for 60 seconds. It slices windows relative to the newest sample, rejects prices over 15 minutes old and gaps over 12 minutes, and computes returns from observed endpoints. The 24-hour return uses the full day series. The shared worker alternates chat and manual chart jobs. Chart jobs persist public statistics and a language-specific report without user messages. Failed jobs require an explicit retry. The marker identifies an observed movement. News attribution and unattended monitoring remain planned.
+**Charts.** The [chart service](../backend/research/charts.py) caches one [CoinGecko market chart](https://docs.coingecko.com/reference/coins-id-market-chart) per asset and server process for 60 seconds. It slices windows relative to the newest sample, rejects prices over 15 minutes old and gaps over 12 minutes, and computes returns from observed endpoints. The 24-hour return uses the full day series. The shared worker alternates chat and manual chart jobs. Chart jobs persist public statistics and a language-specific report without user messages. Failed jobs require an explicit retry. The marker identifies an observed movement. The [background detector](#background-analysis) records separate events. News attribution and event markers remain planned.
 
 **Chat.** Saving a question creates a numbered [attempt](../backend/research/models.py) in the same transaction. The database permits one active attempt per question. Status access follows the question's chat owner. A [worker](../backend/research/worker.py) claims the oldest queued item with a conditional update and plans outside the write transaction. The [reply service](../backend/research/replies.py) loads chat context once. Direct specialist questions and basic greetings get one reply. For team questions, a fixed plan starts the Market Analyst and Researcher concurrently in two threads without database access. Only the Researcher receives the selected search mode.
 
@@ -88,7 +88,11 @@ For manual reports and non-search market, movement and coordinator replies, comp
 
 ## Background analysis
 
-Use one shared detection rule for the MVP. Evaluate price changes over 15 minutes using market data before invoking the AI analyst. Keep the window and threshold in the detection rule so later changes, including per-token rules, can reuse the same queue and report generation logic. The observation frequency is independent of the measurement window.
+The [detector](../backend/research/detection.py) runs independently of browsers and the research worker. An atomic database claim spaces polls by at least 60 seconds across processes. [CoinGecko Simple Price](https://docs.coingecko.com/reference/simple-price) supplies USD prices and timestamps in batches of up to 50 active listed IDs. Recheck the switch and listings before recording observations. Account for requests as shared monitoring even on provider failure.
+
+Persist a short rolling series per asset. Reject nonpositive, invalid, future, repeated, out-of-order and over-150-second-old samples. A gap over 150 seconds restarts warm-up. After 15 minutes, compare the latest sample with the nearest observed price to 15 minutes earlier, within 60 seconds. Store actual UTC endpoints, USD prices, threshold, signed percentage and sample pairs (Unix seconds, USD).
+
+At or above the absolute threshold (trial default 3%), emit one event on entry into a rise or fall. A sustained crossing stays latched. After a quiet reading, suppress a same-direction recrossing within 15 minutes of the previous event. A reversal can trigger immediately. Save state and events together with a unique asset and end time. The detector never queues a model request. Automatic investigations remain planned.
 
 Keep detection of significant price moves independent of report generation so a busy analyst can retain pending events. Scope each analysis to a token and a distinct move. Track progress and report history per run, and avoid scheduling the same move twice. Event questions carry the selected token, event, and report into the conversation.
 

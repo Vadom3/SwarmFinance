@@ -1,7 +1,7 @@
 from django.contrib import admin
 from django.db.models import Avg
 
-from .models import MonitoringPolicy, SolanaAsset, UsageEvent
+from .models import MonitoringPolicy, MovementEvent, SolanaAsset, UsageEvent
 from .usage import totals
 
 
@@ -36,9 +36,27 @@ class AssetAdmin(admin.ModelAdmin):
 
 @admin.register(MonitoringPolicy)
 class MonitoringAdmin(admin.ModelAdmin):
-    list_display = ("__str__", "enabled")
+    list_display = ("__str__", "detection_enabled", "threshold_pct", "enabled", "next_poll")
 
     def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(MovementEvent)
+class MovementAdmin(admin.ModelAdmin):
+    list_display = ("asset", "direction", "change_pct", "start", "end", "threshold_pct")
+    list_filter = ("direction", "end")
+    search_fields = ("asset__symbol", "asset__coin_id")
+    ordering = ("-end",)
+    list_select_related = ("asset",)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
         return False
 
     def has_delete_permission(self, request, obj=None):
