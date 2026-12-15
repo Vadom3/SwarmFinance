@@ -185,7 +185,32 @@ class InvestigationTests(APITestCase):
         self.assertEqual(observations(f"[report:{first['id']}]", [SolanaAsset.objects.get(pk="bonk")]), [])
         self.http.assert_called_once()
 
-    def test_unreliable_dates_and_failed_search_never_publish(self):
+    def test_automatic_price_recap_preserves_evidence_and_single_shared_charge(self):
+        event = self.trigger("bonk")
+        result = search("Live BONK recap -90%", ["https://example.org/quote"])
+        result["usage"] = {"input_tokens": 9006, "output_tokens": 601}
+        self.http.return_value = result
+        run_chart()
+        enqueue(event)
+        self.assertIsNone(run_chart())
+        self.http.assert_called_once()
+        usage = UsageEvent.objects.get(kind="openai", area="monitoring", owner=None)
+        self.assertEqual((usage.searches, usage.input_tokens, usage.output_tokens), (1, 9006, 601))
+        self.assertEqual(usage.cost_nano_usd, 12911500)
+        self.assertFalse(UsageEvent.objects.filter(kind="completed").exists())
+        for subscribed in (True, False):
+            if not subscribed:
+                PriceSubscription.objects.all().delete()
+            saved = self.client.get("/api/charts/BONK/15/").json()["history"][0]
+            self.assertEqual(saved["status"], "partial")
+            self.assertEqual(saved["findings"], [])
+            self.assertIn("+4.000%", saved["answer"])
+            self.assertNotIn("-90%", saved["answer"])
+            self.assertEqual(saved["evidence"]["flat_steps"], 14)
+            self.assertIn("Unchanged quotes: 14", saved["analysis"][1])
+        self.http.assert_called_once()
+
+    def test_unreliable_dates_keep_prices_and_failed_search_stays_failed(self):
         self.trigger()
         self.trigger("bonk")
         self.trigger("dogwifcoin")
@@ -196,8 +221,9 @@ class InvestigationTests(APITestCase):
             run_chart()
         self.http.return_value = {"status": "completed", "output": []}
         run_chart()
-        self.assertEqual(ChartReport.objects.filter(status="failed").count(), 3)
-        self.assertNotIn("findings", self.client.get(self.path).json()["history"][0])
+        self.assertEqual(ChartReport.objects.filter(status="partial", findings=[]).count(), 2)
+        self.assertEqual(ChartReport.objects.get(status="failed").asset_id, "dogwifcoin")
+        self.assertEqual(self.client.get(self.path).json()["history"][0]["findings"], [])
         self.assertIsNone(run_chart())
 
     def test_daily_stop_counts_failed_attempts_and_manual_still_works(self):

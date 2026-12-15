@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: SwarmFinance account, workspace and research API
-  version: 0.19.0
+  version: 0.20.0
   description: Use same-origin cookies. Read session first and send its current csrfToken with each POST, PATCH and DELETE. Refresh the token after a session change.
 paths:
   /api/monitoring/:
@@ -397,7 +397,7 @@ components:
     SavedChartReport:
       type: object
       required: [id, event_id, minutes, observed_ms, status]
-      description: Answered and partial reports carry evidence and a summary. Partial manual reports retain calculated prices without an attributable cause and reuse the search for that observation.
+      description: Answered and partial reports carry evidence and a summary. Partial manual and automatic reports retain measured prices without publishing unverified news. An automatic event is never retried automatically.
       properties:
         id: { type: integer }
         event_id: { type: [integer, 'null'], description: Null for manual reports }
@@ -436,6 +436,8 @@ components:
             threshold_pct: { type: number }
             news_cutoff_ms: { type: integer, description: End of the manual report's largest step in Unix milliseconds }
             analyst_note: { type: string, description: Optional model hypothesis distinct from dated findings }
+            flat_steps: { type: integer, description: Consecutive observations with identical prices }
+            news_unverified: { type: boolean, description: Search completed but returned no usable dated evidence or explicit empty result }
             aligned_steps: { type: integer, description: Sample changes in the direction of a detected event }
             move: { $ref: '#/components/schemas/Chart/properties/summary/properties/move' }
     Chart:

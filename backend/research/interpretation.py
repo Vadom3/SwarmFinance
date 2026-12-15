@@ -8,6 +8,9 @@ def movement_facts(data, peers):
     facts = {"period_pct": data["change_pct"], "move_pct": change}
     if "aligned_steps" in data:
         facts.update(aligned_steps=data["aligned_steps"], total_steps=data["samples"] - 1)
+        if "flat_steps" in data:
+            facts["flat_steps"] = data["flat_steps"]
+            facts["opposing_steps"] = facts["total_steps"] - data["flat_steps"] - data["aligned_steps"]
     after = move.get("after_change_pct")
     if move.get("from_ms") is not None and after is not None and change > -100 and after > -100:
         # Chain returns multiplicatively. A rebound of the same magnitude need not erase a fall.
@@ -48,9 +51,20 @@ def interpret(data, peers, language):
     if "aligned_steps" in facts:
         count, total = facts["aligned_steps"], facts["total_steps"]
         lines.append(local(
-            f"{count} of {total} price changes followed the overall direction of the move.",
+            f"{count} of {total} intervals followed the overall direction of the move.",
             f"У {count} із {total} проміжків ціна рухалася в напрямку загальної зміни.",
             f"W {count} z {total} przedziałów cena zmieniała się zgodnie z kierunkiem całego ruchu."))
+        if "flat_steps" in facts:
+            flat, opposite = facts["flat_steps"], facts["opposing_steps"]
+            lines.append(local(
+                f"Intervals in the opposite direction: {opposite}. Unchanged quotes: {flat}.",
+                f"Проміжків із протилежним рухом — {opposite}, без зміни ціни — {flat}.",
+                f"Przedziały z ruchem przeciwnym: {opposite}. Bez zmiany ceny: {flat}."))
+            if opposite:
+                lines.append(local(
+                    "The price moved both ways. The net change alone can overstate how consistent the trend was.",
+                    "Ціна рухалася в обох напрямках. За підсумковою зміною можна переоцінити стійкість тренду.",
+                    "Cena zmieniała się w obu kierunkach. Sama zmiana netto może zawyżać ocenę trwałości trendu."))
     if outcome and outcome != "pending":
         before = number(facts["before_pct"])
         net = number(facts["net_since_start_pct"])

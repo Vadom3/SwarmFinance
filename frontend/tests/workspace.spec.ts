@@ -58,8 +58,8 @@ test('personal chat, history, agent name and profile persist', async ({ page }, 
         searched: true, evidence: { start_ms: now - 900000, move: { from_ms: now - 600000, to_ms: now - 300000, change_pct: 18.182 } },
         findings: phase === 'partial' ? [] : [{ text: 'Sample catalyst', published_at: new Date(now - 750000).toISOString(),
           sources: [{ kind: 'web', url: 'https://example.org/update', title: 'Update' }] }] } : null,
-      history: events ? [1, 2].map(n => ({
-        id: n, event_id: n, minutes: 15, observed_ms: now - 170000 * n, status: 'answered',
+      history: events ? [1, 2, 3].map(n => ({
+        id: n, event_id: n, minutes: 15, observed_ms: now - 170000 * n, status: n === 2 ? 'partial' : 'answered',
         evidence: { start_ms: now - 170000 * n - 900000, open: .000012, last: .0000125, change_pct: 4.167 },
         findings: n === 1 ? [{ text: 'Sample announcement', published_at: new Date(now - 360000).toISOString(),
           sources: Array.from({ length: 5 }, (_, i) => ({
@@ -94,7 +94,11 @@ test('personal chat, history, agent name and profile persist', async ({ page }, 
   await expect(page.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '100')
   events = true
   await button('1 hour').click()
-  await expect(page.locator('.plot button')).toHaveCount(2)
+  await expect(page.locator('.plot button')).toHaveCount(3)
+  await page.locator('.plot').getByRole('button', { name: /Cause unverified/ }).click()
+  await expect(page.getByRole('dialog')).toContainText('No dated source confirmed')
+  await expect(page.locator('.reportDialog article a')).toHaveCount(0)
+  await page.keyboard.press('Escape')
   await page.locator('.plot button').filter({ hasText: '5' }).click()
   await expect(page.getByRole('dialog')).toContainText('Sample announcement')
   await expect(page.locator('.reportDialog article a')).toHaveCount(5)

@@ -15,7 +15,7 @@ from rest_framework.response import Response
 from .catalog import identity, source
 from .comparisons import add_comparisons, cached_peers
 from .detection import monitoring_status
-from .investigations import investigate, market_summary, news_context, present, search_result
+from .investigations import explicit_empty, investigate, market_summary, news_context, present, search_result
 from .market import MARKET_GUIDANCE, pool_snapshot, risk, verified_percentages
 from .models import ChartReport, MonitoringPolicy, PriceSubscription, SolanaAsset
 from .usage import measure, record
@@ -144,7 +144,7 @@ def chart(request, minutes, symbol=None, coin_id=None):
     visible = shared.filter(Q(event__isnull=False) | Q(language=language))
     subscribed = PriceSubscription.objects.filter(user=request.user).exists()
     if not subscribed:
-        visible = visible.filter(Q(automatic=False) | Q(status="answered"))
+        visible = visible.filter(Q(automatic=False) | Q(status__in=["answered", "partial"]))
     recent = visible.order_by("-observed_ms", "-pk").values("pk")[:50]
     history = visible.filter(Q(pk__in=recent) | Q(event__isnull=False, observed_ms__gte=summary["start_ms"])
                              | Q(status="running")).order_by("-observed_ms", "-pk")
@@ -215,7 +215,7 @@ def analyze(report):
                     data["analyst_note"] = note
                 break
         data["news_cutoff_ms"] = cutoff
-        if not findings and not any(line.strip(" .*!_").upper() == "NONE" for line in lines):
+        if not findings and not explicit_empty(lines):
             data["news_unverified"] = True
         return market_summary(report), findings
     parts = [part for item in payload.get("output", []) if item.get("type") == "message"

@@ -86,6 +86,7 @@ class FeedTests(TestCase):
         self.assertEqual(self.http.call_count, 36)
         for args, _ in self.http.call_args_list:
             self.assertEqual(args[0], "pro-api.coingecko.com")
+            self.assertEqual(parse_qs(urlsplit(args[1]).query)["precision"], ["full"])
             self.assertIsNone(args[3])
             self.assertEqual(set(parse_qs(urlsplit(args[1]).query)["ids"][0].split(",")),
                              {"solana", "bonk", "dogwifcoin"})

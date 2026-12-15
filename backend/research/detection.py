@@ -99,7 +99,8 @@ def poll():
     for group in batched(ids, 50):
         if not owner.exists() or not PriceSubscription.has_viewers():
             break
-        query = urlencode({"ids": ",".join(group), "vs_currencies": "usd", "include_last_updated_at": "true"})
+        query = urlencode({"ids": ",".join(group), "vs_currencies": "usd",
+                           "include_last_updated_at": "true", "precision": "full"})
         with measure(None, "monitoring"):
             quotes = request_json(host, "/api/v3/simple/price?" + query, {header: config.gecko_key})
         received = int(now().timestamp())

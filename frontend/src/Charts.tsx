@@ -77,10 +77,10 @@ function MarketWindow({ t, asset, color, minutes, token, analyst, onDraft, feed 
   const line = points.map(([, value]) => spread ? 12 + 76 * (s.high - value) / spread : 50)
   const times = points.map(([ms]) => ms)
   const current = (report?.status === 'answered' || report?.status === 'partial') && report.observed_ms === s.end_ms
-  const markers = history.filter(r => live && r.event_id && r.status === 'answered' &&
+  const markers = history.filter(r => live && r.event_id && (r.status === 'answered' || r.status === 'partial') &&
     r.observed_ms >= s.start_ms && r.observed_ms <= s.end_ms).map(r => ({
-    label: t.detected + ' · ' + time(r.observed_ms) + ' · ' + t.sources + ' ' +
-      (r.findings?.flatMap(f => f.sources).length ?? 0),
+    label: t.detected + ' · ' + time(r.observed_ms) + ' · ' + (r.status === 'partial'
+      ? t.partialReport : t.sources + ' ' + (r.findings?.flatMap(f => f.sources).length ?? 0)),
     icon: <SourceMark report={r}/>, index: times.findIndex(ms => ms >= r.observed_ms),
     at: r.observed_ms, onSelect: () => setSelected(r),
   }))
