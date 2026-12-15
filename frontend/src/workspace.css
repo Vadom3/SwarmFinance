@@ -123,6 +123,21 @@
 .analyst { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 18px; }
 .analyst small { display: block; margin-top: 4px; }
 .analyst p { white-space: pre-wrap; line-height: 1.6; }
+.reportProgress { display: flex; align-items: center; gap: 18px; padding: 18px 0; }
+.sourceCount { position: absolute; top: -7px; right: -5px; background: #ff9396; color: #091a2e; border-radius: 20px; font-size: 12px; font-weight: 750; padding: 2px 6px; }
+.reportList { margin-top: 24px; }
+.reportList h3 { font-size: 16px; margin-bottom: 12px; }
+.reportList .ui-button { width: 100%; text-align: left; padding: 12px 0; border-top: 1px solid var(--line); border-radius: 0; font-size: 14px; }
+.reportIcon { position: relative; display: grid; place-items: center; min-width: 36px; height: 36px; background: var(--surface); border-radius: 50%; }
+.reportList span + span { flex: 1; }
+.reportList small { display: block; color: var(--muted); margin-top: 3px; max-width: 50vw; }
+.reportDialog { overflow-wrap: anywhere; }
+.reportDialog p { margin: 12px 0; line-height: 1.55; white-space: pre-wrap; }
+.reportDialog h2 { font-size: 22px; margin-top: 12px; }
+.reportDialog article { padding: 14px 0; border-top: 1px solid var(--line); }
+.reportDialog a { display: block; color: var(--mint); padding: 7px 0; }
+.reportDialog a svg { display: inline; }
+.reportDialog .caution { color: #ffd586; }
 .charts .demo { color: #ffd586; font-size: 14px; margin: 8px 0 18px; }
 .assets button { flex: 1; background: var(--surface); font-weight: 600; }
 .assets span { width: 9px; height: 9px; border-radius: 50%; }

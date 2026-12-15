@@ -28,6 +28,8 @@ test('personal chat, history, agent name and profile persist', async ({ page }, 
   await expect(page.locator('textarea')).toHaveValue('@Researcher Compare BONK and WIF $WIF[dogwifcoin] ')
   await page.locator('textarea').fill('@Researcher Compare BONK and WIF')
   let analyzed = false
+  let events = false
+  let phase = 'answered'
   await page.route('**/api/charts/**', route => {
     const [, id, minutes] = route.request().url().match(/charts\/by-id\/([\w-]+)\/(\d+)/)!
     const symbol = id === 'bonk' ? 'BONK' : 'SOL'
@@ -43,7 +45,15 @@ test('personal chat, history, agent name and profile persist', async ({ page }, 
           volume_usd: null, buys: 0, sells: 12, retrieved_at: '2026-12-13T21:13:00Z' },
         low: .000011, high: .000013, change_pct: 4.167, change_24h_pct: -1.5, market_cap: 10000000, volume_24h: 300000,
         move: { from_ms: now - 600000, to_ms: now - 300000, change_pct: 18.182 } },
-      report: analyzed ? { status: 'answered', answer: 'Sample BONK report', observed_ms: now } : null,
+      report: analyzed ? { status: phase, answer: phase === 'answered' ? 'Sample BONK report' : '', observed_ms: now } : null,
+      history: events ? [1, 2].map(n => ({
+        id: n, event_id: n, minutes: 15, observed_ms: now - 170000 * n, status: 'answered',
+        evidence: { start_ms: now - 170000 * n - 900000, open: .000012, last: .0000125, change_pct: 4.167 },
+        findings: n === 1 ? [{ text: 'Sample announcement', published_at: new Date(now - 360000).toISOString(),
+          sources: Array.from({ length: 5 }, (_, i) => ({
+            kind: 'web', url: 'https://example.org/' + i, title: 'Source ' + i,
+          })) }] : [],
+      })) : [],
     } })
   })
   await button('Charts').click()
@@ -57,6 +67,29 @@ test('personal chat, history, agent name and profile persist', async ({ page }, 
   await expect(page.locator('.poolHeading a')).toHaveAttribute('href', /geckoterminal.com\/solana\/pools\/example-pool/)
   await button('Analyze now').click()
   await expect(page.locator('.analyst')).toContainText('Sample BONK report')
+  await expect(page.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '100')
+  events = true
+  await button('1 hour').click()
+  await expect(page.locator('.plot button')).toHaveCount(2)
+  await page.locator('.plot button').filter({ hasText: '5' }).click()
+  await expect(page.getByRole('dialog')).toContainText('Sample announcement')
+  await expect(page.locator('.reportDialog article a')).toHaveCount(5)
+  await page.screenshot({ path: info.outputPath('event.png') })
+  await page.keyboard.press('Escape')
+  await page.locator('.reportList button').last().click()
+  await expect(page.getByRole('dialog')).toContainText('No relevant dated news')
+  await page.keyboard.press('Escape')
+  events = false
+  phase = 'running'
+  await button('1 day').click()
+  await expect(page.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '55')
+  phase = 'failed'
+  await button('1 hour').click()
+  await expect(page.locator('.analyst')).toContainText('Analysis failed')
+  await expect(page.getByRole('progressbar')).toHaveCount(0)
+  phase = 'answered'
+  await button('15 min').click()
+  await expect(page.locator('.plot button')).toHaveCount(1)
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
   await page.screenshot({ path: info.outputPath('charts.png'), fullPage: true })
   await page.locator('.plot').getByRole('button', { name: 'Largest price step' }).click()

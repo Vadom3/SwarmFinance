@@ -36,7 +36,7 @@ class AssetAdmin(admin.ModelAdmin):
 
 @admin.register(MonitoringPolicy)
 class MonitoringAdmin(admin.ModelAdmin):
-    list_display = ("__str__", "detection_enabled", "threshold_pct", "enabled", "next_poll")
+    list_display = ("__str__", "detection_enabled", "threshold_pct", "enabled", "daily_event_limit", "next_poll")
 
     def has_add_permission(self, request):
         return False

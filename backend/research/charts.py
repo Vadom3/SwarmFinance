@@ -4,12 +4,15 @@ import math
 from datetime import timedelta
 
 from django.core.cache import cache
+from django.db import IntegrityError, transaction
+from django.db.models import Q
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 
 from .catalog import identity, source
+from .investigations import investigate, present
 from .market import MARKET_GUIDANCE, pool_snapshot, risk, verified_percentages
 from .models import ChartReport, MonitoringPolicy, SolanaAsset
 from .usage import measure, record
@@ -117,10 +120,11 @@ def chart(request, minutes, symbol=None, coin_id=None):
     except ProviderError:
         return Response({"detail": "chart_unavailable"}, status=503)
     language = getattr(getattr(request.user, "profile", None), "language", "en")
-    reports = ChartReport.objects.filter(asset=asset, minutes=minutes, language=language)
+    shared = ChartReport.objects.filter(asset=asset)
+    reports = shared.filter(event=None, minutes=minutes, language=language)
     if request.method == "POST":
         report, created = ChartReport.objects.get_or_create(
-            asset=asset, minutes=minutes, language=language, observed_ms=summary["end_ms"],
+            asset=asset, minutes=minutes, language=language, observed_ms=summary["end_ms"], event=None,
             defaults={"symbol": symbol, "evidence": summary, "requested_by": request.user},
         )
         if not created:
@@ -130,7 +134,12 @@ def chart(request, minutes, symbol=None, coin_id=None):
                 with measure(request.user.pk, "charts", report.pk):
                     record("cache")
     latest = reports.order_by("-observed_ms").values("status", "answer", "observed_ms").first()
-    return Response({"points": points, "summary": summary, "report": latest, "source": source(asset)})
+    visible = shared.filter(Q(event__isnull=False) | Q(language=language))
+    recent = visible.order_by("-observed_ms", "-pk").values("pk")[:50]
+    history = visible.filter(Q(pk__in=recent) | Q(event__isnull=False, observed_ms__gte=summary["start_ms"])
+                             | Q(status="running")).order_by("-observed_ms", "-pk")
+    return Response({"points": points, "summary": summary, "report": latest, "source": source(asset),
+                     "history": [present(item, language) for item in history]})
 
 
 def analyze(report):
@@ -164,24 +173,52 @@ def analyze(report):
     return verified_percentages(answer, [report.evidence], report.language)
 
 
-def run_chart():
+@transaction.atomic
+def claim_chart():
     active = ChartReport.objects.filter(status="running")
     now = timezone.now()
     active.filter(started__lt=now - timedelta(minutes=5)).update(status="failed")
-    queue = ChartReport.objects.filter(status="queued", asset__active=True, asset__listed=True)
-    if not MonitoringPolicy.objects.filter(enabled=True).exists():
-        queue = queue.filter(automatic=False)
-    report = queue.order_by("pk").first()
-    if report is None or not queue.filter(pk=report.pk).update(status="running", started=now):
+    if active.exists():
         return None
-    claimed = active.filter(pk=report.pk, started=now)
+    queue = ChartReport.objects.filter(status="queued", asset__active=True, asset__listed=True)
+    policy = MonitoringPolicy.objects.filter(enabled=True).first()
+    if not policy:
+        queue = queue.filter(automatic=False)
+    else:
+        today = now.replace(hour=0, minute=0, second=0, microsecond=0)
+        used = ChartReport.objects.filter(automatic=True, started__gte=today).count()
+        if used >= policy.daily_event_limit:
+            queue = queue.filter(automatic=False)
+    report = queue.order_by("pk").first()
+    if report is None:
+        return None
+    try:
+        with transaction.atomic():
+            if not queue.filter(pk=report.pk).update(status="running", started=now):
+                return None
+    except IntegrityError:
+        # A concurrent worker already holds the single chart slot.
+        return None
+    report.started = now
+    return report
+
+
+def run_chart():
+    report = claim_chart()
+    if report is None:
+        return None
+    claimed = ChartReport.objects.filter(status="running", pk=report.pk, started=report.started)
     with measure(None if report.automatic else report.requested_by_id,
                  "monitoring" if report.automatic else "charts", report.pk):
         try:
-            answer = analyze(report)
+            if report.event_id:
+                findings = investigate(report)
+                answer = " ".join(item["text"]["en"] for item in findings) or "No dated catalyst confirmed."
+            else:
+                answer, findings = analyze(report), []
         except (ProviderError, KeyError, TypeError, AttributeError, ValueError):
             claimed.update(status="failed")
         else:
-            if claimed.update(status="answered", answer=answer):
+            if claimed.update(status="answered", answer=answer, findings=findings):
                 record("completed")
     return report.pk

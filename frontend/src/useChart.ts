@@ -1,9 +1,18 @@
 import { useEffect, useRef, useState } from 'react'
 
 import type { Asset } from './useAssets'
-import type { MarketMetrics } from './models'
+import type { MarketMetrics, Source } from './models'
+
+export type SavedReport = {
+  id: number; event_id: number | null; observed_ms: number; minutes: number
+  status: 'queued' | 'running' | 'answered' | 'failed'
+  evidence?: MarketMetrics & { start_ms: number; open: number; last: number; change_pct: number }
+  answer?: string
+  findings?: { published_at: string; text: string; sources: (Source & { kind: 'web' | 'x' })[] }[]
+}
 
 export type ChartData = {
+  history?: SavedReport[]
   source: string
   points: [number, number][]
   summary: MarketMetrics & {
@@ -39,7 +48,9 @@ export function useChart({ coin_id }: Asset, minutes: number, token: string) {
         setData(result)
         setError(false)
         const pending = result.report?.status === 'queued' || result.report?.status === 'running'
-        timer = window.setTimeout(() => read('GET'), pending ? 2500 : 60000)
+        const investigating = result.history?.some(r => r.status === 'running')
+        const waiting = result.history?.some(r => r.status === 'queued')
+        timer = window.setTimeout(() => read('GET'), pending || investigating ? 2500 : waiting ? 10000 : 60000)
       } catch {
         if (controller.signal.aborted) return
         setError(true)

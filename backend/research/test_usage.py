@@ -82,7 +82,7 @@ class UsageTests(APITestCase):
         MonitoringPolicy.objects.update_or_create(pk=1, defaults={"enabled": False})
         self.assertIsNone(run_chart())
         self.http.assert_not_called()
-        MonitoringPolicy.objects.update(enabled=True)
+        MonitoringPolicy.objects.update(enabled=True, daily_event_limit=1)
         run_chart()
         self.assertEqual(self.stats("charts")["completed"], 0)
         self.assertEqual(UsageEvent.objects.filter(area="monitoring", owner=None).count(), 2)

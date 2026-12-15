@@ -9,6 +9,7 @@ from django.db.models import Q
 from django.utils.timezone import now
 
 from .models import DetectionState, MonitoringPolicy, MovementEvent, SolanaAsset
+from .investigations import enqueue
 from .providers import COINGECKO, ProviderConfig
 from .transport import ProviderError, request_json
 from .usage import measure
@@ -48,12 +49,14 @@ def ingest(asset, quote, received, threshold):
         cooling = (direction == state.last_direction and state.last_trigger is not None
                    and stamp - state.last_trigger < WINDOW)
         if direction and direction != state.direction and not cooling:
-            _, created = MovementEvent.objects.get_or_create(
+            event, created = MovementEvent.objects.get_or_create(
                 asset=asset, end=datetime.fromtimestamp(stamp, timezone.utc),
                 defaults=dict(start=datetime.fromtimestamp(start, timezone.utc),
                               direction=direction, change_pct=float(change), threshold_pct=float(threshold),
                               open_usd=opening, close_usd=price, samples=points[index:]),
             )
+            if created:
+                enqueue(event)
             state.last_trigger, state.last_direction = stamp, direction
         state.direction = direction
     state.save()

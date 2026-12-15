@@ -54,7 +54,11 @@ For staff access, use an authorized Django administrator at `http://127.0.0.1:80
 
 ### Price monitoring
 
-After migration, both switches in **Monitoring policies** default to off. **Detection enabled** permits CoinGecko polling. **Enabled** separately permits automatic AI report processing. Leave the AI switch off. Detection saves events without scheduling investigations.
+After migration, both switches in **Monitoring policies** default to off. **Detection enabled** permits CoinGecko polling. With only this switch on, detection records events without AI.
+
+Automatic investigations require **Enabled**, a positive **Daily event limit**, the feed and the research worker. Keep paid automation off until approved. Zero blocks automatic starts. The limit counts attempts per UTC day, including failures, and does not guarantee a dollar ceiling. Paused jobs can resume when capacity returns. Stopping detection alone leaves queued investigations eligible.
+
+On Charts, open **Analysis history** or select a source marker to inspect the original interval, price change and dated evidence. A number groups multiple links for one move. News timing alone cannot establish cause. **Analyze now** still requests a manual market report without web search. Run `.\.venv\Scripts\python.exe backend/manage.py test research.test_investigations` to exercise automatic investigations offline.
 
 To run the feed after approving the polling cost, set **Threshold pct** (trial default 3), turn on **Detection enabled** and run one process from the project root using the same environment and database as Django.
 

@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 
 from .charts import MINUTE, follow_through, window
 from .catalog import source
+from .models import ChartReport
 from .transport import ProviderError
 
 STAMP = r"(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z)"
@@ -39,8 +40,18 @@ def marked_move(points, marker):
 
 def observations(text, assets):
     results = []
+    saved = re.search(r"\[report:([0-9]{1,18})\]", text)
     markers = {match[1].upper(): match for match in MARKER.finditer(text)}
     for asset in assets:
+        if saved:
+            report = ChartReport.objects.filter(pk=int(saved[1]), asset=asset, status="answered",
+                                                asset__listed=True).first()
+            if report:
+                data = report.evidence
+                results.append({**data, "source": source(asset), "report_id": report.pk,
+                                "start_utc": utc(data["start_ms"]), "end_utc": utc(data["end_ms"]),
+                                "untrusted_findings": report.findings, "saved_summary": report.answer})
+            continue
         marker = markers.get(f"{asset.symbol}[{asset.pk}]".upper()) or markers.get(asset.symbol)
         period = minutes(marker[2] if marker else text)
         try:

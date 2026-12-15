@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { Activity, ArrowRight, ExternalLink } from 'lucide-react'
 import type { Labels } from './models'
-import { useChart, type ChartData } from './useChart'
+import { useChart, type ChartData, type SavedReport } from './useChart'
+import { ReportDialog, ReportList, ReportProgress, SourceMark } from './ChartReports'
 import { useAssets, reference, type Asset } from './useAssets'
 import { Button, Choices } from './ui/controls'
 import { Modal } from './ui/Modal'
@@ -54,14 +55,24 @@ function MarketWindow({ t, asset, color, minutes, token, analyst, onDraft }: Pro
 }) {
   const { data, pending, analyze, error, reload } = useChart(asset, minutes, token)
   const [event, setEvent] = useState<ChartData>()
+  const [selected, setSelected] = useState<SavedReport>()
   const period = t.ranges.split(',')[windows.indexOf(minutes)]
   const warning = error && <div role="alert" className="row demo">{t.chartError}<Button onClick={reload}>{t.reload}</Button></div>
   if (!data) return warning || <p role="status">{t.chartLoading}</p>
-  const { summary: s, points, report } = data
+  const { summary: s, points, report, history = [] } = data
+  const job = history.find(r => r.event_id && r.status === 'running') ??
+    history.find(r => r.event_id && r.status === 'queued')
   const spread = s.high - s.low
   const line = points.map(([, value]) => spread ? 12 + 76 * (s.high - value) / spread : 50)
   const times = points.map(([ms]) => ms)
   const current = report?.status === 'answered' && report.observed_ms === s.end_ms
+  const markers = history.filter(r => r.event_id && r.status === 'answered' &&
+    r.observed_ms >= s.start_ms && r.observed_ms <= s.end_ms).map(r => ({
+    label: t.detected + ' · ' + time(r.observed_ms) + ' · ' + t.sources + ' ' +
+      (r.findings?.flatMap(f => f.sources).length ?? 0),
+    icon: <SourceMark report={r}/>, index: times.findIndex(ms => ms >= r.observed_ms),
+    at: r.observed_ms, onSelect: () => setSelected(r),
+  }))
   const marker = {
     label: t.bigMove, icon: <Activity size={20} />, index: times.indexOf(s.move.to_ms),
     onSelect: () => setEvent(data),
@@ -74,7 +85,7 @@ function MarketWindow({ t, asset, color, minutes, token, analyst, onDraft }: Pro
     <a className="chartSource" href={data.source} target="_blank" rel="noreferrer">
       CoinGecko · USD · {time(s.end_ms)} <ExternalLink size={14} />
     </a>
-    <LinePlot line={line} times={times} color={color} markers={[marker]} />
+    <LinePlot line={line} times={times} color={color} markers={markers.length ? markers : [marker]} />
     <div className="row"><small>{time(s.start_ms)}</small><small>{time(s.end_ms)}</small></div>
     <dl className="marketStats">
       {[[t.lowPrice, price(s.low)], [t.highPrice, price(s.high)], [t.startPrice, price(s.open)],
@@ -87,11 +98,18 @@ function MarketWindow({ t, asset, color, minutes, token, analyst, onDraft }: Pro
     <div className="analyst">
       <strong>{analyst}</strong>
       <div role="status">
-        {pending ? <p>{t.analyzing}</p> : report?.status === 'failed' ? <p>{t.analysisError}</p> :
-          report?.answer && <><small>{time(report.observed_ms)}</small><p>{report.answer}</p></>}
+        {pending || report || job || history[0] ? <ReportProgress t={t}
+          status={pending ? (report?.status === 'running' ? 'running' : 'queued') :
+            job?.status ?? history[0]?.status ?? report!.status} /> : null}
+        {!pending && report?.answer && <><small>{time(report.observed_ms)}</small><p>{report.answer}</p></>}
       </div>
       {!current && <Button variant="action" disabled={pending || error} onClick={analyze}>{t.analyzeNow}</Button>}
     </div>
+    <ReportList reports={history} t={t} open={setSelected} />
+    {selected?.evidence && <ReportDialog report={selected} t={t} source={data.source} symbol={asset.symbol}
+      dismiss={() => setSelected(undefined)} draft={() => onDraft(t.draftChart + ' ' + reference(asset)
+        + ' [report:' + selected.id + '] ' + new Date(selected.evidence!.start_ms).toISOString()
+        + ' → ' + new Date(selected.observed_ms).toISOString() + '?')} />}
     {event && <Modal sheet title={t.bigMove} closeLabel={t.close} onDismiss={() => setEvent(undefined)}
       heading={<strong>{asset.symbol} · {period} · CoinGecko</strong>}>
       <h3>{t.bigMove} · {percent(event.summary.move.change_pct)}</h3>

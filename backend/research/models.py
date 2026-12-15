@@ -30,6 +30,8 @@ class UsageEvent(models.Model):
 
 
 class MonitoringPolicy(models.Model):
+    daily_event_limit = models.PositiveIntegerField(default=0, help_text=(
+        "Maximum automatic event investigations started per UTC day. Zero disables them. Includes failures."))
     enabled = models.BooleanField(default=False, help_text="Allow scheduled chart reports to use AI.")
     detection_enabled = models.BooleanField(default=False, help_text="Poll CoinGecko without AI every minute.")
     threshold_pct = models.DecimalField(max_digits=6, decimal_places=2, default=3,
@@ -88,6 +90,8 @@ class ChartReport(models.Model):
     """Shared market evidence. Only the worker sees the requesting account ID."""
     requested_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL)
     automatic = models.BooleanField(default=False)
+    event = models.OneToOneField(MovementEvent, null=True, on_delete=models.PROTECT)
+    findings = models.JSONField(default=list)
     asset = models.ForeignKey(SolanaAsset, on_delete=models.PROTECT)
     symbol = models.CharField(max_length=100)
     minutes = models.PositiveIntegerField()
@@ -102,7 +106,10 @@ class ChartReport(models.Model):
     class Meta:
         constraints = [
             models.UniqueConstraint(fields=["asset", "minutes", "language", "observed_ms"],
+                                    condition=models.Q(event__isnull=True),
                                     name="one_chart_observation"),
+            models.UniqueConstraint(fields=["status"], condition=models.Q(status="running"),
+                                    name="one_running_chart"),
         ]
 
 
