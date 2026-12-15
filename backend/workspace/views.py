@@ -9,6 +9,7 @@ from rest_framework.response import Response
 
 from research.models import Attempt
 from research.search import MODES, resolve_mode
+from research.selection import resolve
 from research.views import AttemptSummary
 
 from .models import Chat, Message, Profile
@@ -42,7 +43,7 @@ class Question(serializers.ModelSerializer):
 
     def create(self, validated_data):
         mode = resolve_mode(validated_data["text"], validated_data.pop("search_mode"))
-        message = super().create(validated_data)
+        message = super().create({**validated_data, "asset_selection": resolve(validated_data["text"])})
         Attempt.objects.create(question=message, search_mode=mode)
         return message
 

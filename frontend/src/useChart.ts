@@ -1,10 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 
-export const assets = [
-  { symbol: 'SOL', label: 'Solana', color: '#58e6b4' },
-  { symbol: 'BONK', label: 'Bonk', color: '#ffb85b' },
-  { symbol: 'WIF', label: 'dogwifhat', color: '#b598ff' },
-]
+import type { Asset } from './useAssets'
 
 export type ChartData = {
   source: string
@@ -18,7 +14,7 @@ export type ChartData = {
   report: null | { status: 'queued' | 'running' | 'answered' | 'failed'; answer: string; observed_ms: number }
 }
 
-export function useChart(symbol: string, minutes: number, token: string) {
+export function useChart({ coin_id }: Asset, minutes: number, token: string) {
   const [data, setData] = useState<ChartData>()
   const [error, setError] = useState(false)
   const requested = useRef(false)
@@ -30,7 +26,8 @@ export function useChart(symbol: string, minutes: number, token: string) {
     let timer: number
     async function read(method: 'GET' | 'POST') {
       try {
-        const response = await fetch('/api/charts/' + symbol + '/' + minutes + '/', {
+        const path = '/api/charts/by-id/' + encodeURIComponent(coin_id) + '/' + minutes + '/'
+        const response = await fetch(path, {
           method, headers: { 'X-CSRFToken': token },
           signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]),
         })
@@ -53,7 +50,7 @@ export function useChart(symbol: string, minutes: number, token: string) {
     void read(requested.current ? 'POST' : 'GET')
     requested.current = false
     return () => { controller.abort(); window.clearTimeout(timer) }
-  }, [symbol, minutes, token, version])
+  }, [coin_id, minutes, token, version])
   const pending = submitting || data?.report?.status === 'queued' || data?.report?.status === 'running'
   const reload = () => setVersion(v => v + 1)
   function analyze() {

@@ -22,9 +22,15 @@ test('personal chat, history, agent name and profile persist', async ({ page }, 
   await button('Ask an agent').first().click()
   await page.getByRole('dialog').getByRole('button', { name: /Researcher/ }).click()
   await expect(page.locator('textarea')).toHaveValue('@Researcher Compare BONK and WIF')
+  await button('Choose a Solana token').click()
+  await page.getByRole('searchbox').fill('dogwifhat')
+  await page.getByRole('dialog').getByRole('button', { name: /WIF/ }).click()
+  await expect(page.locator('textarea')).toHaveValue('@Researcher Compare BONK and WIF $WIF[dogwifcoin] ')
+  await page.locator('textarea').fill('@Researcher Compare BONK and WIF')
   let analyzed = false
   await page.route('**/api/charts/**', route => {
-    const [, symbol, minutes] = route.request().url().match(/charts\/(\w+)\/(\d+)/)!
+    const [, id, minutes] = route.request().url().match(/charts\/by-id\/([\w-]+)\/(\d+)/)!
+    const symbol = id === 'bonk' ? 'BONK' : 'SOL'
     if (route.request().method() === 'POST') analyzed = true
     const now = 1797200000000
     return route.fulfill({ json: {
@@ -48,7 +54,7 @@ test('personal chat, history, agent name and profile persist', async ({ page }, 
   await page.locator('.plot').getByRole('button', { name: 'Largest price step' }).click()
   await expect(page.getByRole('dialog')).toContainText('Sample BONK report')
   await button('Draft a question in Chat').click()
-  await expect(page.locator('textarea')).toHaveValue(/@Researcher Compare BONK and WIF\nAnalyze.*news.*\$BONK.*15 min/)
+  await expect(page.locator('textarea')).toHaveValue(/@Researcher Compare BONK and WIF\nAnalyze.*news.*\$BONK\[bonk\].*15 min/)
   await expect(page.getByRole('log').locator('.mine')).toHaveCount(0)
   await button('Edit name · Researcher').click()
   await page.getByLabel('Edit name', { exact: true }).filter({ visible: true }).and(page.locator('input')).fill('Nova')
@@ -124,6 +130,13 @@ test('personal chat, history, agent name and profile persist', async ({ page }, 
   await expect(page.getByText('No chats found')).toBeVisible()
   await button('Close').click()
   await button('Profile').click()
+  await expect(page.locator('.usage tbody tr').first().locator('td')).toHaveText(['2', '0'])
+  await button('Today').click()
+  await expect(page.locator('.usageBars span')).toHaveCount(24)
+  await button('30 days').click()
+  await expect(page.locator('.usageBars span')).toHaveCount(30)
+  await page.getByRole('slider').press('Home')
+  await expect(page.getByRole('slider')).toHaveAttribute('aria-valuenow', '0')
   await button('Avatar 2').click()
   await page.getByRole('combobox').selectOption('pl')
   await expect(button('Czat')).toBeEnabled()
@@ -134,6 +147,9 @@ test('personal chat, history, agent name and profile persist', async ({ page }, 
   await expect(page.getByRole('log')).toContainText('Вітаю')
   await page.setViewportSize({ width: 360, height: 800 })
   await button('Профіль').click()
+  await expect(page.locator('.usage')).toContainText('Вхідні токени')
+  await expect(page.locator('.usageBars span')).toHaveCount(7)
+  await page.screenshot({ path: info.outputPath('usage.png'), fullPage: true })
   await expect(button('Аватар 2')).toHaveAttribute('aria-pressed', 'true')
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360)
   const next = 'Switched!Violet_Track_' + crypto.randomUUID().slice(0, 8)

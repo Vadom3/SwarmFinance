@@ -18,7 +18,7 @@ Users register and sign in with a username and password. All conversations, incl
 
 - **Chat** opens after sign-in. The conversation comes first, followed by portrait cards showing each agent's avatar, name, specialty, and description. Users can create, reopen, delete, search by title, and pin chats within Chat. History is grouped by date.
 - **Charts** contains the background analyst's progress, token reports, analysis history, and event conversations. Agent information and history stay within their respective workflows.
-- **Profile** shows the username, optional avatar, and research statistics. Users can change their password, connect or disconnect a Solana wallet, choose a language, and sign out.
+- **Profile** shows the username, optional avatar, research statistics, personal API usage and estimated research costs. The MVP requires no purchase or subscription. Users can change their password, connect or disconnect a Solana wallet, choose a language, and sign out.
 
 The account language setting covers the interface, agent display names, replies, and report text. The MVP supports English, Ukrainian, and Polish.
 

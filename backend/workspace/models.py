@@ -21,6 +21,7 @@ class Chat(models.Model):
 
 
 class Message(models.Model):
+    asset_selection = models.JSONField(null=True)
     chat = models.ForeignKey(Chat, related_name="messages", on_delete=models.CASCADE)
     text = models.TextField()
     target = models.CharField(max_length=16, default="coordinator")

@@ -7,7 +7,7 @@ from django.utils import timezone
 from rest_framework.test import APITestCase
 
 from workspace.models import Profile
-from .charts import COINS, MINUTE, run_chart
+from .charts import MINUTE, run_chart
 from .models import ChartReport
 from .providers import ProviderConfig
 from .transport import ProviderError
@@ -37,7 +37,7 @@ class ChartTests(APITestCase):
         self.http.assert_not_called()
 
     def test_three_cached_series_and_exact_windows(self):
-        for symbol, coin in COINS.items():
+        for symbol, coin in [("SOL", "solana"), ("BONK", "bonk"), ("WIF", "dogwifcoin")]:
             for minutes in (15, 60, 1440):
                 data = self.client.get(f"/api/charts/{symbol}/{minutes}/").json()
                 self.assertEqual(len(data["points"]), minutes // 5 + 1)

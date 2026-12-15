@@ -1,0 +1,10 @@
+{% extends "admin/change_list.html" %}
+{% block result_list %}
+<section class="module">
+  <h2>Usage for the current filters</h2>
+  <p>{{ usage.completed }} completed · {{ usage.openai }} OpenAI calls · {{ usage.searches }} web searches · {{ usage.gecko }} CoinGecko calls · {{ usage.x }} X calls · {{ usage.cache_hits }} cache hits · {{ usage.failures }} provider failures</p>
+  <p>Estimated OpenAI subtotal: {% if usage.priced %}${{ usd }}{% else %}unavailable{% endif %}. {{ usage.unknown }} calls excluded due to missing usage or prices.</p>
+  <p>Illustrative daily chart AI costs using the mean priced chart call in this selection. Quiet (0 reports) $0. Busy (10 reports) {% if busy_day %}${{ busy_day }}{% else %}requires a priced chart sample{% endif %}. Excludes market data, hosting and Chat.</p>
+</section>
+{{ block.super }}
+{% endblock %}

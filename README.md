@@ -2,11 +2,24 @@
 
 SwarmFinance is a multi-agent AI research platform for the CoinGecko and Superteam Long Tail Hackathon. One responsive website lets users research and compare Solana tokens and memecoins in chat, then explore news and price movements on Charts.
 
-The local build supports accounts, private chat history, agent selection, and a workspace in English, Ukrainian, and Polish. Try **Analyze SOL and check the latest Solana news** in Chat. The Market Analyst and Researcher share timestamped CoinGecko observations for SOL, BONK and WIF. The Coordinator combines measured changes with available event evidence.
+The local build supports accounts, private chat history, agent selection, and a workspace in English, Ukrainian, and Polish. Try **Analyze SOL and check the latest Solana news** in Chat. The Market Analyst and Researcher share timestamped CoinGecko observations for supported Solana assets. The Coordinator combines measured changes with available event evidence.
 
 To investigate a marker, open its pulse icon and draft a question in Chat. Send the draft with **Auto** or **Web** to search for dated events. The server checks both UTC timestamps against the selected window and recalculates the move. The report separates the marked step, subsequent movement and overall return. A matching headline alone cannot establish cause.
 
 Open **Charts** for CoinGecko USD prices of SOL, BONK and WIF. Choose 15 minutes, one hour or one day. The pulse icon marks the largest percentage move between adjacent samples. Select **Analyze now** to queue one billable Price Movement Analyst report based on price and market statistics. Opening a chart alone does not call OpenAI. Reports for the same observation, range, asset and language are shared. Check the report timestamp before comparing it with newer prices. See the [MVP work plan](docs/work-plan.md).
+
+### Solana catalog and shared listings
+
+Select **$** next to the chat input to browse listed assets. Search the synchronized CoinGecko catalog by name, ticker or exact Solana mint. The picker inserts a reference such as `$JUP[jupiter-exchange-solana]` to preserve identity across listing changes. Combine it with a named agent, for example `@Researcher $JUP`. A unique listed match takes priority for a ticker. If matches remain ambiguous, select a specific result or provide its mint. Native SOL has no token mint.
+
+Migrations seed SOL, BONK and WIF and link existing reports to their CoinGecko IDs. With the server credentials configured, run the following command after migration and whenever the catalog needs refreshing. It uses one CoinGecko request and does not automatically list new tokens.
+
+```powershell
+$env:DJANGO_DEBUG = '1'
+.\.venv\Scripts\python.exe backend/manage.py sync_solana
+```
+
+In **Django Admin → Research → Solana assets**, search for a token, verify its mint and use the list or unlist action. Edit **Position** to change display order. Open Charts again or wait up to one minute to refresh the list. Unlisting preserves reports and Chat access to active assets. Data availability varies by token.
 
 ## Local development
 
@@ -28,6 +41,14 @@ $env:DJANGO_DEBUG = '1'
 ```
 
 Use `research_worker --once` to process at most one question and exit. Without a worker, messages stay queued. Set credentials before starting it. A full team run normally makes three GPT-4o mini requests, with search tools available only to the Researcher. A direct specialist mention or simple greeting uses one reply. OpenAI calls are billable with no application spending cap. The current question and up to three previously answered exchanges from the same chat go to OpenAI with `store: false`. The worker does not automatically retry failed calls. Older plans can be copied into the composer and sent manually.
+
+### Usage and costs
+
+Open **Profile → Usage and costs** for today's hourly estimates or daily totals over 7 or 30 calendar days in UTC. Select a bar to inspect a period. Refresh to include recently finished work. Chat and Charts show separate counts. Team research counts once even when several agents answer. The first requester of a shared chart report gets the AI usage. Retrieving the report again can fetch prices but does not repeat the model call.
+
+Tracking starts with the usage migration. Prior usage is unavailable. The USD subtotal estimates standard GPT-4o mini calls and web searches. Calls with unknown prices or missing token data are excluded and counted separately. No purchase or payment is required. See the [calculation and limitations](docs/architecture.md#usage-accounting).
+
+For staff access, use an authorized Django administrator at `http://127.0.0.1:8000/admin/`. To provision the first local administrator, run `.\.venv\Scripts\python.exe backend/manage.py createsuperuser` in the configured Django environment. **Usage events** shows filtered records and totals. **Monitoring policies** controls whether the worker can process automatic chart jobs. This defaults to off. A scheduler is still pending. Manual requests remain available.
 
 ### Search in Chat
 

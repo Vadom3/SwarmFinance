@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { LogOut, UserRound } from 'lucide-react'
 import { Button, Choices, Field, SelectField } from './ui/controls'
 import { Robot } from './ui/identity'
+import { UsagePanel } from './UsagePanel'
 import { agents, type Profile, type Labels } from './models'
 
 type PasswordProps = { t: Labels; busy: boolean; changePassword: (data: FormData) => Promise<boolean> }
@@ -26,16 +27,16 @@ export function PasswordForm({ t, busy, changePassword }: PasswordProps) {
 type Props = PasswordProps & {
   username: string
   chatCount: number
-  completed: number
   profile: Profile
   update: (patch: Partial<Profile>) => void
   logout: () => void
 }
 
-export function ProfileScreen({ username, chatCount, completed, profile, update, logout, t, busy, changePassword }: Props) {
+export function ProfileScreen({ username, chatCount, profile, update, logout, t, busy, changePassword }: Props) {
   return <section className="panel">
     <div className="row"><h1>{username}</h1><Button disabled={busy} onClick={logout}><LogOut size={18} />{t.logout}</Button></div>
-    <p>{t.count} · {chatCount} &nbsp; {t.runs} · {completed}</p>
+    <p>{t.count} · {chatCount}</p>
+    <UsagePanel t={t} />
     <h2>{t.avatar}</h2>
     <Choices className="avatars" options={[0, ...agents.map((_, i) => i + 1)]} selected={profile.avatar}
       label={avatar => avatar ? t.avatar + ' ' + avatar : t.none} disabled={busy}

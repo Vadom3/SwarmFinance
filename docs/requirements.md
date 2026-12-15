@@ -52,7 +52,7 @@ The [product concept](../PRODUCT_CONCEPT.md) defines three required scenarios. T
 | MVP-18 | Signed-in users can connect and disconnect a Solana wallet from Profile. Wallet use is optional. MetaMask is an example to validate. | Check chat access without a wallet. Cancel a request, then connect, verify the Solana address, disconnect, and confirm the account and chats remain accessible. Repeat on supported phone and desktop browsers. |
 | MVP-19 | Authorized administrators use Django Admin to manage token listings, inspect tasks, errors and API usage, and request a manual analysis. | Trigger analysis for a listed token, inspect the task and usage, and check a failed task's error. Verify ordinary accounts cannot access these controls. |
 
-Daily quotas are optional for the private MVP. Usage tracking should support later limits without changing the research workflows.
+Personal cost tracking in Profile is required. Daily quotas are optional for the private MVP. Purchases, subscriptions and payment processing are outside this release.
 
 ## Navigation, history, and language
 
@@ -60,7 +60,7 @@ Daily quotas are optional for the private MVP. Usage tracking should support lat
 | --- | --- | --- |
 | MVP-20 | Use Chat, Charts, and Profile as primary destinations. Keep agent information and history inside Chat and Charts. | Open Chat and verify the conversation precedes four portrait cards with avatar, name, specialty, and description. Reach saved chats within Chat and background progress and report history within Charts. Check that Agents and History have no separate navigation buttons. |
 | MVP-21 | Users can create, reopen, delete, search by title, pin, and unpin their chats. Group history by date in reverse chronological order. | Create chats across two dates. Search for a title, reopen the match, pin it, and reload. Verify the pin persists, unpin it, then delete it and verify it disappears from history and search. |
-| MVP-22 | Profile shows the username, optional avatar, and research statistics. Users can change their password and sign out. | Check the profile with and without an avatar, compare the research count with completed runs, change the password, sign out, and verify only the new password works. |
+| MVP-22 | Profile shows the username, optional avatar, completed research count, personal API usage and estimated costs. Users can change their password and sign out. | Compare Profile with recorded Chat and manual Charts usage. Verify unavailable rates are labeled, reused reports add no duplicate AI cost and another account cannot see these totals. Check avatar, password change and sign-out. |
 | MVP-23 | Profile offers English, Ukrainian, and Polish for interface text, agent display names, replies, and reports. | Switch to each language, reopen the account, and check navigation, cards, a new chat reply, a chart event reply, and report text. Verify token symbols, figures, and source links stay accurate. |
 
 Save a chat on its first submitted question. Use the first 60 characters of the trimmed question as its title. Help alone creates no history entry. Group unpinned chats by the local date of the latest message. Pinning preserves that date. AI titles and manual renaming are deferred.

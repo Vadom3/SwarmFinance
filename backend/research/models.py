@@ -1,9 +1,63 @@
+from django.conf import settings
 from django.db import models
+from django.utils import timezone
+
+
+class UsageEvent(models.Model):
+    """Append-only measurements. No message content, request headers or URLs."""
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL)
+    area = models.CharField(max_length=12, choices=[("chat", "Chat"), ("charts", "Charts"),
+                                                   ("monitoring", "Monitoring")])
+    job = models.PositiveBigIntegerField(null=True)
+    created = models.DateTimeField(default=timezone.now, db_index=True)
+    kind = models.CharField(max_length=16, choices=[
+        ("openai", "OpenAI"), ("gecko", "CoinGecko"), ("x", "X"), ("cache", "Cache hit"),
+        ("completed", "Completed research"),
+    ])
+    model = models.CharField(max_length=100, blank=True)
+    input_tokens = models.PositiveIntegerField(default=0)
+    cached_tokens = models.PositiveIntegerField(default=0)
+    output_tokens = models.PositiveIntegerField(default=0)
+    searches = models.PositiveIntegerField(default=0)
+    failed = models.BooleanField(default=False)
+    cost_nano_usd = models.PositiveBigIntegerField(null=True)
+
+    class Meta:
+        indexes = [models.Index(fields=["owner", "created"])]
+
+
+class MonitoringPolicy(models.Model):
+    enabled = models.BooleanField(default=False, help_text="Allow scheduled chart reports to use AI.")
+
+    class Meta:
+        constraints = [models.CheckConstraint(condition=models.Q(pk=1), name="single_monitoring_policy")]
+
+    def __str__(self):
+        return "Automatic chart research"
+
+
+class SolanaAsset(models.Model):
+    coin_id = models.CharField(max_length=180, primary_key=True)
+    symbol = models.CharField(max_length=100, db_index=True)
+    name = models.CharField(max_length=255)
+    mint = models.CharField(max_length=44, blank=True, db_index=True)
+    active = models.BooleanField(default=True)
+    listed = models.BooleanField(default=False)
+    position = models.PositiveIntegerField(default=100)
+
+    class Meta:
+        ordering = ["position", "symbol", "coin_id"]
+
+    def __str__(self):
+        return f"{self.name} ({self.symbol})"
 
 
 class ChartReport(models.Model):
-    """Public market evidence only. No account data or chat messages."""
-    symbol = models.CharField(max_length=12)
+    """Shared market evidence. Only the worker sees the requesting account ID."""
+    requested_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL)
+    automatic = models.BooleanField(default=False)
+    asset = models.ForeignKey(SolanaAsset, on_delete=models.PROTECT)
+    symbol = models.CharField(max_length=100)
     minutes = models.PositiveIntegerField()
     language = models.CharField(max_length=2)
     observed_ms = models.BigIntegerField()
@@ -15,7 +69,7 @@ class ChartReport(models.Model):
 
     class Meta:
         constraints = [
-            models.UniqueConstraint(fields=["symbol", "minutes", "language", "observed_ms"],
+            models.UniqueConstraint(fields=["asset", "minutes", "language", "observed_ms"],
                                     name="one_chart_observation"),
         ]
 

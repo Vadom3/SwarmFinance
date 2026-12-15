@@ -1,12 +1,50 @@
 openapi: 3.1.0
 info:
   title: SwarmFinance account, workspace and research API
-  version: 0.8.0
+  version: 0.10.0
   description: Use same-origin cookies. Read session first and send its current csrfToken with each POST, PATCH and DELETE. Refresh the token after a session change.
 paths:
+  /api/assets/:
+    get:
+      operationId: findSolanaAssets
+      description: Without a query, return active Charts listings in display order. With a query, search the active Solana catalog including unlisted assets.
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: q, in: query, schema: { type: string, maxLength: 255 }, description: Name, ticker, CoinGecko ID or exact case-sensitive mint }
+      responses:
+        '200':
+          description: Shared list or up to 30 search results
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/SolanaAsset' }
+        '400': { description: Query too long }
+        '403': { description: Invalid session }
+  /api/charts/by-id/{coin_id}/{minutes}/:
+    parameters:
+      - { name: coin_id, in: path, required: true, schema: { type: string } }
+      - { name: minutes, in: path, required: true, schema: { type: integer, enum: [15, 60, 1440] } }
+    get:
+      operationId: readChartById
+      security: [{ sessionCookie: [] }]
+      responses:
+        '200': { $ref: '#/components/responses/AssetChart' }
+        '403': { description: Invalid session }
+        '404': { description: Unlisted asset or unsupported period }
+        '503': { description: No reliable chart available }
+    post:
+      operationId: analyzeChartById
+      security: [{ sessionCookie: [] }]
+      parameters: [{ $ref: '#/components/parameters/Csrf' }]
+      responses:
+        '200': { $ref: '#/components/responses/AssetChart' }
+        '403': { description: Invalid session or CSRF token }
+        '404': { description: Unlisted asset or unsupported period }
+        '503': { description: No reliable chart available }
   /api/charts/{symbol}/{minutes}/:
     parameters:
-      - { name: symbol, in: path, required: true, schema: { type: string, enum: [SOL, BONK, WIF] } }
+      - { name: symbol, in: path, required: true, schema: { type: string } }
       - { name: minutes, in: path, required: true, schema: { type: integer, enum: [15, 60, 1440] } }
     get:
       operationId: readChart
@@ -19,6 +57,7 @@ paths:
               schema: { $ref: '#/components/schemas/Chart' }
         '403': { description: Invalid session }
         '404': { description: Unsupported symbol or period }
+        '409': { description: Multiple listings share the symbol. Use the ID route. }
         '503': { description: No reliable chart available }
     post:
       operationId: analyzeChart
@@ -34,6 +73,7 @@ paths:
               schema: { $ref: '#/components/schemas/Chart' }
         '403': { description: Invalid session or CSRF token }
         '404': { description: Unsupported symbol or period }
+        '409': { description: Multiple listings share the symbol. Use the ID route. }
         '503': { description: No reliable chart available }
   /api/research/{id}/:
     get:
@@ -113,6 +153,46 @@ paths:
               schema: { $ref: '#/components/schemas/Profile' }
         '400': { description: Invalid input }
         '403': { description: Invalid session or CSRF token }
+  /api/profile/usage/:
+    get:
+      operationId: readProfileUsage
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - name: days
+          in: query
+          schema: { type: integer, enum: [1, 7, 30], default: 7 }
+      responses:
+        '200':
+          description: Account usage for UTC calendar days including today. Shared monitoring is excluded.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [days, start, as_of, areas, series]
+                properties:
+                  days: { type: integer }
+                  start: { type: string, format: date-time }
+                  as_of: { type: string, format: date-time }
+                  areas:
+                    type: object
+                    properties:
+                      chat: { $ref: '#/components/schemas/UsageTotals' }
+                      charts: { $ref: '#/components/schemas/UsageTotals' }
+                  series:
+                    type: array
+                    description: Combined hourly buckets for today or daily buckets for longer periods. Empty buckets are omitted.
+                    items:
+                      type: object
+                      properties:
+                        bucket:
+                          oneOf:
+                            - { type: string, format: date }
+                            - { type: string, format: date-time }
+                        nano_usd: { type: integer }
+                        priced: { type: integer }
+                        unknown: { type: integer }
+        '400': { description: Unsupported period }
+        '403': { description: Authentication required }
   /api/profile/password/:
     post:
       operationId: changePassword
@@ -220,6 +300,15 @@ paths:
         '404': { description: No matching chat in this account }
 components:
   schemas:
+    SolanaAsset:
+      type: object
+      required: [coin_id, name, symbol, mint, listed]
+      properties:
+        coin_id: { type: string }
+        name: { type: string }
+        symbol: { type: string }
+        mint: { type: [string, 'null'], description: Null for native SOL }
+        listed: { type: boolean }
     Chart:
       type: object
       required: [points, source, summary, report]
@@ -236,6 +325,7 @@ components:
             prefixItems: [{ type: integer }, { type: number }]
         summary:
           type: object
+          allOf: [{ $ref: '#/components/schemas/SolanaAsset' }]
           properties:
             symbol: { type: string }
             minutes: { type: integer }
@@ -263,6 +353,22 @@ components:
             status: { type: string, enum: [queued, running, answered, failed] }
             observed_ms: { type: integer }
             answer: { type: string }
+    UsageTotals:
+      type: object
+      properties:
+        completed: { type: integer }
+        gecko: { type: integer }
+        openai: { type: integer }
+        x: { type: integer }
+        cache_hits: { type: integer }
+        failures: { type: integer }
+        inputs: { type: integer }
+        cached: { type: integer, description: Cached subset of input tokens }
+        outputs: { type: integer }
+        searches: { type: integer }
+        unknown: { type: integer, description: Calls excluded from the subtotal }
+        priced: { type: integer, description: Calls included in the subtotal }
+        nano_usd: { type: integer, description: Estimated subtotal in billionths of a US dollar }
     Profile:
       type: object
       properties:
@@ -304,7 +410,11 @@ components:
         type: object
         description: CoinGecko USD chart summary with the largest step and optional marker verification.
         properties:
-          symbol: { type: string, enum: [SOL, BONK, WIF] }
+          symbol: { type: string }
+          coin_id: { type: string }
+          name: { type: string }
+          mint: { type: [string, 'null'] }
+          listed: { type: boolean }
           minutes: { type: integer, enum: [15, 60, 1440] }
           source: { type: string, format: uri }
           start_utc: { type: string, format: date-time }
@@ -453,6 +563,11 @@ components:
               username: { type: string, maxLength: 150 }
               password: { type: string, format: password, maxLength: 1024, writeOnly: true }
   responses:
+    AssetChart:
+      description: Timestamped USD observations and latest report for the requested ID and account language
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Chart' }
     Session:
       description: Current session, with a null username for anonymous users
       content:

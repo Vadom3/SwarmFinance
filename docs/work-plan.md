@@ -1,58 +1,44 @@
-# MVP work plan
+# SwarmFinance MVP delivery plan
 
-The [requirements](requirements.md) define acceptance. Each milestone ends with a working demonstration, a documentation update, and checks for the affected behavior. Keep the existing authentication, chat storage, and profile APIs in use.
+The [37 MVP requirements](requirements.md) define acceptance. Steps 1–7 cover the presentation priorities. Steps 8–10 complete the wider MVP. Each step ends with a working demonstration, regression tests and updated English documentation. Keep the existing Django, React and SQLite stack.
 
-## Proposed presentation sprint
+## Starting point
 
-Keep **Analyze now** available. Demonstrate monitoring with SOL, BONK and WIF. Leave unattended paid research disabled until its budget and trigger settings are approved. Broader token coverage in Chat does not automatically expand monitoring.
+- Local accounts, personal chat history, agent cards, direct mentions, parallel research, web citations and saved replies are connected. See the [workspace checks](../frontend/tests/workspace.spec.ts) and [queue tests](../backend/research/test_attempts.py).
+- SOL, BONK and WIF have live CoinGecko charts for 15 minutes, one hour and one day. The current pulse marker identifies the largest observed step. Manual reports use market data. A marker can draft a web research question in Chat.
+- Continuous detection, automatic news attribution, autonomous candidate discovery, on-chain pool evidence and production operation still need implementation or verification.
+- Step 1 is implemented locally. [Usage tests](../backend/research/test_usage.py) cover account isolation, UTC ranges, automatic job control, failures and report reuse. A temporary live SOL run recorded three Chat model calls, one search and one chart model call. Repeating the chart request added no AI call. The [calculation](architecture.md#usage-accounting) estimates provider usage and still needs invoice reconciliation.
 
-| Step | Deliverable | Exit check |
-| --- | --- | --- |
-| 1 | Measure provider use for manual research and a shared price feed. Count CoinGecko calls, model tokens and web searches separately. | Estimate a quiet day and a volatile day from measured usage. Flag unknown costs. |
-| 2 | Detect moves over a rolling 15-minute window using shared price samples without model calls. Group repeated triggers for the same move. | Replay a real recorded move and a quiet period. Show one event for the move, none for the quiet period and zero AI calls. |
-| 3 | Run one investigation per selected event. Compare dated news with market observations and save the report with its marker. | A manual trigger works. A second viewer reuses the same report. Missing evidence is explicit. Test the automatic path with provider fixtures and a stop control. |
-| 4 | Resolve available Solana tokens in Chat through CoinGecko by name, ticker or mint. Add pool liquidity and trade counts where available. | Identify an asset beyond the three monitored tokens, clarify ambiguous matches and show pool identity, source and time. |
-| 5 | Compare user-selected tokens in one table with aligned periods, risks and evidence. | Compare BONK and WIF on a phone. Missing values remain visibly unavailable. |
-| 6 | Deploy Django, React, SQLite and the worker to PythonAnywhere. Rehearse the full demo. | Verify sign-in, worker restart, saved reports, citations and mobile layout. Demonstrate detection with the browser closed and paid automation disabled. |
+- Step 2 is implemented locally. The [catalog checks](../backend/research/test_catalog.py) cover shared admin listings, stable identity, duplicate symbols and unlisted Chat access. A live Jupiter lookup returned hourly price observations. See [catalog refresh and listing instructions](../README.md#solana-catalog-and-shared-listings).
 
-**Commercial decision after measurement.** Compare a managed subscription with included usage against customer-provided model keys for private research. A model key leaves shared market data and hosting costs with the service. Decide how to fund public reports separately. No price, billing integration or customer key storage is approved for this sprint.
+## Presentation priorities
 
-## Earlier sprint — SOL research in Chat
+| Step | Work and dependencies | Acceptance check | Requirements |
+| --- | --- | --- | --- |
+| 1. Cost tracking in Profile | Show completed research, OpenAI input and output tokens, web searches, CoinGecko calls and estimated costs for the signed-in account. Separate Chat and manual Charts activity. Track shared monitoring in Django Admin with an automation switch. | Reconcile one run and a cached repeat against provider usage. Check account isolation, missing rates and zero background AI calls when disabled. Estimate quiet-day and busy-day platform costs. | MVP-19, MVP-22 |
+| 2. Token identity and listings | Resolve Solana assets by name, ticker or mint through CoinGecko. Handle native SOL separately. Replace fixed chart lists with shared Django Admin listings. Use stable IDs for $ mentions. | Two users see the same listings. Clarify duplicate symbols. Removing an asset stops new monitoring while ordinary Chat can still research it. Reject assets exclusive to another chain. | MVP-07, MVP-09, MVP-19, MVP-29, MVP-31 |
+| 3. Market and on-chain data | Use step 2 identities for time-aligned quotes, history, liquidity, pool identity, buys and sells. Label source, units, clock and pool selection. Handle provider limits and missing fields. | Research SOL and an unlisted Solana token. Verify a pool observation against its source. Switch chart ranges without changing the daily metric or detection window. Missing data stays unavailable. | MVP-05, MVP-06, MVP-31, MVP-32 |
+| 4. Continuous detection | Use one server-side feed for listed assets. Evaluate rolling 15-minute changes without AI. Persist distinct events and suppress repeat triggers across restarts. Keep detection independent of the browser. | Replay recorded rises, falls, quiet periods and data gaps. Two qualifying moves produce two events. Repeated samples and stale data produce none. Run with the browser closed and verify zero model calls. | MVP-09, MVP-10, MVP-19 |
+| 5. Event investigations | Combine steps 1, 3 and 4. Queue one movement investigation at a time. Retain Analyze now. Check dated news against event time, save shared evidence, show circular progress and publish grouped source markers with report history. | Queue a second token during a run. Verify one report per distinct event, reuse across viewers, correct source icons and counts, explicit uncertainty and no false success on failure. Test the automatic path with fixtures before paid activation. | MVP-06, MVP-10, MVP-11, MVP-12, MVP-15, MVP-19, MVP-33, MVP-34, MVP-37 |
+| 6. Comparisons and discovery | Build on steps 2–3. Compare the exact user list in a responsive table. Without a list, shortlist available Solana assets using stated criteria. Show evidence, risks, coverage and gaps. This step can proceed alongside steps 4–5. | Compare BONK and WIF over the same period on a phone. Repeat without names. Show which candidates were evaluated and why a winner can or cannot be justified. | MVP-05, MVP-06, MVP-07, MVP-08 |
+| 7. Deploy and rehearse | Deploy Django, React, SQLite and the worker to PythonAnywhere. Verify HTTPS, server-only secrets, migrations, backups, restart recovery, logs and provider access. Document startup and recovery. | Run the three walkthroughs below on phone and desktop. Confirm isolation across two accounts and no duplicate paid work after restart. Record actual calls, costs where known and remaining gaps. | MVP-01, MVP-02, MVP-14, MVP-16, MVP-23, MVP-30 |
 
-Target one local end-to-end demonstration within milestone 3. Use the existing Django, SQLite and React app. The remaining frontend states can follow this demonstration.
+### Presentation walkthroughs
 
-| Elapsed time | Work | Exit check |
-| --- | --- | --- |
-| 00–15 min | Check Django, migrations, account isolation and [research access](../README.md#research-access). | CoinGecko Analyst returned SOL price and pool data. GPT-4o mini answered a status question and a SOL question with a CoinGecko snapshot in an isolated smoke test. A separate live web search returned two cited Solana documentation sources. |
-| 15–40 min | Add an owner-scoped research attempt linked to a question, persisted results, a status endpoint and one worker command. Update OpenAPI. | Verified locally with a real worker, status polling and history restoration. Ownership, stale jobs and rollback are covered by [queue tests](../backend/research/test_attempts.py). Direct specialist requests use one reply. |
-| 40–70 min | Connect Market Analyst to CoinGecko for SOL price, 24-hour change, volume and one identified Solana pool metric. | Compare timestamps, units and sources with the response. Handle timeouts, missing values and rate limits. |
-| 70–95 min | Connect Researcher to available news or web search. Keep article URLs and publication dates. | Search and inline citations work for all roles. Direct X search passed fixture tests. Verify live access with a Bearer Token and credits. Independent source verification remains open. |
-| 95–125 min | Have Coordinator launch both independent tasks concurrently, assemble evidence and save one cited response in the account language. | Parallel execution, partial failure and saved reports passed queue tests. A live SOL run returned a snapshot, a web source and a summary. Usage accounting remains open. |
-| 125–150 min | Connect React Chat to the worker through Django. Show progress and restore the answer from history. | Bounded polling displays reports and agent activity. The browser test restores both reports and the summary after reload using stubbed providers. |
-| 150–180 min | Freeze features. Test isolation, missing sources, slow providers, duplicate submissions and one live walkthrough. | Record actual provider use, cost if available, test results and launch commands. Document remaining gaps. |
+1. **Research.** Ask what changed for SOL in the last day. Verify both specialist reports, the Coordinator's conclusion, a dated market observation, a Solana pool metric and a relevant source or an explicit evidence gap.
+2. **Comparison.** Compare BONK and WIF, then request a shortlist without giving names. Verify consistent periods, criteria and limitations.
+3. **Charts.** Detect a move with the browser closed, reopen Charts, inspect the marker and run a manual investigation. Show a saved report to another user without exposing private conversations. Label recorded replays clearly. Never present fixtures as live results.
 
-**Demo question.** What changed for SOL over the last 24 hours, and what evidence might explain it?
+## Remaining required MVP work
 
-**Time limit.** If access is blocked after 15 minutes, continue with deterministic fixtures in tests only. Never display them as live analysis. Without model access, show only verified observations and label the AI answer unavailable. Without live evidence, report the blocker. Neither fallback counts as a successful live multi-agent demo.
+| Step | Deliverable | Acceptance check | Requirements |
+| --- | --- | --- | --- |
+| 8. Shared chat controls | Complete clarification within a running job, contextual follow-ups, copy, stop and retry. Preserve localized help, renamed agents, mentions and live card status. | Answer a clarification, narrow the previous result, stop a running job and reject late output. Retry creates one attempt. Reopen the chat and check search, pins, dates and deletion. | MVP-01, MVP-02, MVP-03, MVP-04, MVP-17, MVP-20, MVP-21, MVP-24, MVP-25, MVP-26, MVP-27, MVP-28, MVP-30 |
+| 9. Event conversations | Open private event conversations within the marker panel. Support compact, expanded and full-screen layouts. Keep account chat history separate from shared dated reports. | Resize without losing messages. Reopening starts a fresh thread. Restore the earlier discussion from Chat. Verify another account can see only the shared report. | MVP-12, MVP-13, MVP-17, MVP-20, MVP-35, MVP-36, MVP-37 |
+| 10. Accounts and release | Connect and disconnect an optional Solana wallet. Verify Profile totals, account settings, admin permissions, translations and responsive layouts. | Test sign-in without a wallet, connection cancellation, disconnect, password change, avatars and counts. Repeat all walkthroughs in English, Ukrainian and Polish. Recheck all 37 acceptance criteria on the deployed build. | MVP-14, MVP-16, MVP-18, MVP-19, MVP-22, MVP-23 |
 
-The presentation sprint above sets the current order. The milestones below track the broader MVP.
+## Cost and activation decisions
 
-## Milestones
-
-| Milestone | Deliverable and exit check | Requirements |
-| --- | --- | --- |
-| 1. Foundation — verified locally | Django, React, and SQLite. [API tests](../backend/accounts/tests.py) and the [browser check](../frontend/tests/auth.spec.ts) cover registration, session restoration, invalid credentials, and sign-out. | MVP-16, first part of MVP-14 |
-| 2. Personal workspace — verified locally | [API tests](../backend/workspace/tests.py) cover ownership and password changes. [Browser tests](../frontend/tests/workspace.spec.ts) cover chat history, search, pins, deletion, agent names and profile preferences. Live replies, event chats and research counts depend on later milestones. | MVP-17, 20–24, 26, 28 (workspace scope) |
-| 2A. Frontend walkthrough | Try the help examples, choose an agent, explore the chart preview and draft a question from a marker. Verify phone and desktop layouts. | MVP-20, 24, 26, 28, chart interaction preview |
-| 2B. Frontend states | Integrate progress and cited results during the backend sprint. Review stop/retry, comparison, report history and event sheets afterwards. Check empty, error and loading states in all three languages. | [Design references](design-references.md) |
-| 3. SOL research | Retrieve attributed CoinGecko market and Solana pool data, run web research in parallel, and synthesize a cited answer. Verify clarification, follow-up, cancellation, retry, and missing-source behavior. Measure one run's cost. | MVP-01–06, 15, 25, 27, 30 |
-| 4. Discovery and comparison | Compare a user list, then discover Solana candidates without one. Verify agent and token mentions, asset identity, assumptions, and risks. | MVP-07–08, 29 |
-| 5. Charts and monitoring | Live SOL, BONK and WIF charts passed all nine range checks. Manual analysis, shared duplicate prevention and marker drafts are connected. Remaining work includes admin listings, unattended 15-minute detection, source attribution, progress and history browsing. | MVP-09–12, 19, 31–34 |
-| 6. Event conversations | Open grouped source markers, ask about an event, close and reopen, then restore the previous private thread from history. | MVP-13, 35–37 |
-| 7. Integration and release | Verify optional wallet connection, profile statistics, translations, and all workflows on phone and desktop. Test PythonAnywhere worker, SSE reconnects, and database contention. Rehearse all three scenarios from a clean setup. | MVP-14, 18, 22–23 and regression checks |
-
-## Decisions before dependent work
-
-- Chat generation uses GPT-4o mini without an application spending cap. Confirm separate controls before public deployment. Search is billable.
-- Before enabling unattended analysis, confirm the token list, trigger threshold, sampling cadence, repeat suppression, report visibility and spending ceiling.
-- Before release, verify deploy settings, live links, repository visibility, attribution, screenshots, and submission requirements. Use the [decision agenda](development-roadmap.md) for remaining questions.
+- Start with SOL, BONK and WIF. Decide sampling cadence, movement threshold, repeat suppression interval and spending ceiling after step 1. The 15-minute window is fixed for the MVP.
+- Keep unattended paid research off until the owner approves those settings. Test the budget stop before enabling it. Manual research remains available. Record a blocked activation as pending for MVP-10.
+- Profile estimates show provider costs for information only. This release has no checkout, paid plans or credit purchases. Revisit pricing and customer-provided keys after measuring usage.

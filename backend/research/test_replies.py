@@ -90,7 +90,8 @@ class ReplyTests(TestCase):
         self.assertEqual(chart["largest_step"]["outcome"], "pending")
         self.assertAlmostEqual(chart["largest_step"]["change_pct"], -25)
         self.assertAlmostEqual(chart["change_pct"], -10)
-        day.assert_called_once_with("SOL")
+        self.assertEqual(day.call_args.args[0].pk, "solana")
+        day.assert_called_once()
         self.assertEqual(self.http.call_count, 3)
         for call in self.http.call_args_list:
             body = json.loads(call.args[3])

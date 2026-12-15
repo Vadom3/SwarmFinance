@@ -26,7 +26,7 @@ function Answer({ author, result, t }: { author: string; result: AgentReply; t: 
     {result.snapshot && <a href="https://www.coingecko.com/en/coins/solana" target="_blank" rel="noreferrer">
       CoinGecko · SOL ${result.snapshot.usd} · {new Date(result.snapshot.as_of).toLocaleString(document.documentElement.lang)}
     </a>}
-    {result.charts?.map(chart => <div key={chart.symbol}>
+    {result.charts?.map(chart => <div key={chart.source}>
       <a href={chart.source} target="_blank" rel="noreferrer">
         CoinGecko · {chart.symbol} · {t.ranges.split(',')[[15, 60, 1440].indexOf(chart.minutes)]}
         {' · $'}{price(chart.open)} → ${price(chart.last)} ({change(chart.change_pct)})

@@ -52,6 +52,23 @@
 .status::before { content: ''; display: inline-block; margin-right: 6px; background: var(--mint); width: 7px; height: 7px; border-radius: 100%; }
 .agents p, .panel p, dialog p { color: var(--muted); margin-top: 8px; font-size: 14px; }
 .panel .row button { flex-shrink: 0; }
+.usage { margin: 16px 0 22px; border-block: 1px solid var(--line); padding: 6px 0 18px; font-variant-numeric: tabular-nums; }
+.usage .periods { gap: 5px; }
+.usage [aria-pressed=true] { color: var(--mint); background: #103638; border-color: #297663; }
+.usageTotal { margin: 18px 0 8px; color: var(--muted); }
+.usageTotal strong { display: block; color: var(--mint); font-size: 26px; }
+.usageBars { display: flex; gap: 3px; height: 66px; align-items: end; cursor: pointer; }
+.usageBars .selected { outline: 1px solid var(--mint); }
+.usageBars span { flex: 1; background: #1a344a; border-radius: 4px; height: 100%; display: flex; align-items: end; }
+.usageBars span.future { opacity: .35; }
+.usageBars i { background: var(--mint); width: 100%; border-radius: 4px; }
+.usageAxis { color: var(--muted); margin: 5px 0 8px; }
+.usage table { table-layout: fixed; width: 100%; font-size: 13px; margin-top: 16px; }
+.usage td, .usage th { text-align: right; padding: 5px 0; vertical-align: middle; }
+.usage th:first-child { width: 40%; text-align: left; }
+.usage tbody th { color: var(--muted); font-weight: 400; }
+.usage tfoot { border-top: 1px solid var(--line); color: var(--mint); }
+.usage .unpriced { color: #ffd586; }
 .avatars button { border: 2px solid transparent; border-radius: 50%; }
 .avatars [aria-pressed=true] { border-color: var(--mint); }
 .avatars .robot { width: clamp(40px,11vw,62px); margin: 0; }
@@ -63,6 +80,12 @@
 .composer .mention { color: var(--mint); background: transparent; font-size: 22px; }
 .picker > button.ui-button { width: 100%; margin-top: 8px; text-align: left; justify-content: start; padding: 6px; }
 .picker small { display: block; color: var(--muted); }
+.tokens em { color: var(--mint); font-style: normal; }
+.tokens button span, .mintAddress, .assets button { overflow-wrap: anywhere; min-width: 0; }
+.tokens small, .mintAddress { display: block; font-size: 12px; margin-top: 6px; }
+.tokens button span { text-align: left; }
+.tokens { max-height: 80dvh; overflow-y: auto; }
+.tokens .row { position: sticky; top: -22px; background: var(--surface); }
 .picker .robot { width: 46px; flex: none; margin: 0 4px; }
 .examples, .assets, .periods, .legend { display: flex; flex-wrap: wrap; gap: 8px; }
 .examples { margin-top: 10px; }

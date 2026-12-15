@@ -1,5 +1,6 @@
 import re
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from contextvars import copy_context
 from datetime import timedelta
 
 from django.utils import timezone
@@ -7,6 +8,8 @@ from django.utils import timezone
 from .models import Attempt
 from .replies import answer, load_context, reply
 from .transport import ProviderError
+from .usage import measure, record
+from .selection import clarification
 
 
 def prepare_plan(question):
@@ -25,7 +28,8 @@ def run_team(job, result, active):
         return
     with ThreadPoolExecutor(max_workers=2) as pool:
         tasks = {
-            pool.submit(reply, context, role, job.search_mode if role == "researcher" else "off", team=True): role
+            pool.submit(copy_context().run, reply, context, role,
+                        job.search_mode if role == "researcher" else "off", team=True): role
             for role in result["agents"]
         }
         for task in as_completed(tasks):
@@ -54,7 +58,7 @@ def claim_next():
     claimed = queue.filter(pk=pk).update(status=Attempt.State.RUNNING, started=timezone.now())
     if not claimed:
         return None
-    return Attempt.objects.select_related("question").filter(pk=pk).first()
+    return Attempt.objects.select_related("question__chat").filter(pk=pk).first()
 
 
 def run_once():
@@ -67,7 +71,19 @@ def run_once():
     job = claim_next()
     if job is None:
         return None
+    with measure(job.question.chat.owner_id, "chat", job.pk):
+        return process_job(job, active)
+
+
+def process_job(job, active):
     try:
+        selection = job.question.asset_selection
+        if selection and "choices" in selection:
+            profile = getattr(job.question.chat.owner, "profile", None)
+            result = {"agents": [job.question.target], "synthesis": False,
+                      "answer": clarification(selection, getattr(profile, "language", "en"))}
+            active.filter(pk=job.pk).update(status=Attempt.State.ANSWERED, result=result, finished=timezone.now())
+            return job.pk
         result = prepare_plan(job.question)
         if not active.filter(pk=job.pk).exists():
             return job.pk
@@ -83,5 +99,6 @@ def run_once():
         active.filter(pk=job.pk).update(status=Attempt.State.FAILED, error_code="planning_failed",
                                         finished=timezone.now())
     else:
-        active.filter(pk=job.pk).update(status=Attempt.State.ANSWERED, result=result, finished=timezone.now())
+        if active.filter(pk=job.pk).update(status=Attempt.State.ANSWERED, result=result, finished=timezone.now()):
+            record("completed")
     return job.pk

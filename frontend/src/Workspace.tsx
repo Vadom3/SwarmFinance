@@ -10,10 +10,11 @@ import { Conversation } from './chat/Conversation'
 import { Composer } from './chat/Composer'
 import { AgentCard, AgentEditor, AgentPicker } from './chat/Agents'
 import { HistoryDialog } from './chat/History'
+import { TokenPicker } from './chat/TokenPicker'
 import './workspace.css'
 
 type Props = { username: string; token: string; logo: ReactNode; logout: () => void }
-type Overlay = 'history' | 'picker' | { editing: Agent }
+type Overlay = 'history' | 'picker' | 'tokens' | { editing: Agent }
 
 export function Workspace({ username, token, logo, logout }: Props) {
   const workspace = useWorkspace(token)
@@ -67,8 +68,10 @@ export function Workspace({ username, token, logo, logout }: Props) {
               <span>{t.note}</span>
             </span>}
             onSend={async text => { if (await workspace.send(text, mode)) setDraft('') }}
-            leading={<IconButton className="mention" disabled={busy} label={t.mention}
-              onClick={() => setOverlay('picker')}>@</IconButton>} />
+            leading={<><IconButton className="mention" disabled={busy} label={t.mention}
+              onClick={() => setOverlay('picker')}>@</IconButton>
+              <IconButton className="mention" disabled={busy} label={t.pickToken}
+                onClick={() => setOverlay('tokens')}>$</IconButton></>} />
         </Conversation>
         <h2>{t.team}</h2>
         <div className="agents">{team.map(agent =>
@@ -78,9 +81,11 @@ export function Workspace({ username, token, logo, logout }: Props) {
       {tab === 'charts' && <Charts t={t} token={token} analyst={profile.names.movement ?? t.movement}
         onDraft={question => compose([draft, question].filter(Boolean).join('\n'))} />}
       {tab === 'profile' && <ProfileScreen t={t} busy={busy} username={username} logout={logout} profile={profile}
-        update={update} chatCount={chats.length} completed={0} changePassword={workspace.changePassword} />}
+        update={update} chatCount={chats.length} changePassword={workspace.changePassword} />}
     </main>
     {overlay === 'picker' && <AgentPicker t={t} team={team} onPick={mention} onDismiss={dismiss} />}
+    {overlay === 'tokens' && <TokenPicker t={t} onDismiss={dismiss}
+      onPick={value => compose([draft.trimEnd(), value].filter(Boolean).join(' ') + ' ')} />}
     {overlay === 'history' && <HistoryDialog chats={chats} t={t} language={profile.language} busy={busy}
       onDismiss={dismiss} onOpen={async id => { if (await workspace.open(id)) clearDraft(); else dismiss() }}
       onPin={async chat => { if (!await workspace.pin(chat)) dismiss() }}
