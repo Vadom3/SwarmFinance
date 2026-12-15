@@ -227,6 +227,11 @@ class InvestigationTests(APITestCase):
         self.assertEqual(second["id"], first["id"])
         self.assertEqual(second["findings"][0]["text"], "Оновлення")
         self.assertNotIn("requested_by", second)
+        self.client.patch("/api/profile/", {"language": "pl"}, format="json")
+        polish = self.client.get(self.path).json()["history"][0]
+        self.assertEqual(polish["findings"][0]["text"], "Aktualizacja")
+        self.assertEqual(polish["findings"][0]["sources"], first["findings"][0]["sources"])
+        self.assertEqual(polish["observed_ms"], first["observed_ms"])
         self.assertEqual(observations(f"[report:{first['id']}]", [self.asset])[0]["change_pct"], 4)
         self.assertEqual(observations(f"[report:{first['id']}]", [SolanaAsset.objects.get(pk="bonk")]), [])
         self.http.assert_called_once()

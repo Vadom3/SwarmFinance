@@ -23,6 +23,18 @@ $env:DJANGO_DEBUG = '1'
 
 In **Django Admin → Research → Solana assets**, search for a token, verify its mint and use the list or unlist action. Edit **Position** to change display order. Open Charts again or wait up to one minute to refresh the list. Unlisting preserves reports and Chat access to active assets. Data availability varies by token.
 
+## Profile and administration
+
+Sign in with a username and password. Under **Profile → Solana wallet**, choose **Connect · MetaMask** or another detected wallet. With MetaMask installed in the browser, approve the connection there. Otherwise, scan the desktop QR code in MetaMask Mobile. On a phone, use **Open MetaMask** if the app does not open automatically. Approve address sharing and check the Solana address in Profile.
+
+**Disconnect** ends the connection. Reloading or signing out clears the app's local address. The wallet or SDK may retain site permissions. The app requests no signatures or transfers. Wallet use is optional.
+
+In **Django Admin → Research**, inspect Attempts and Chart reports for task status and error codes. To request a paid manual report, select one active listed Solana asset and choose the 15-minute analysis action. The action requires asset change and chart report add permissions plus provider access. Existing reports for the same observation and language are reused.
+
+## Deployment
+
+The [PythonAnywhere guide](docs/deployment.md) covers the release archive, private settings, static files, workers and rollback. Run the isolated rehearsal before publishing. The production WSGI entry point and workers share one SQLite database outside the release.
+
 ## Local development
 
 Tested with Python 3.14 and Node.js 24 on Windows. Run these PowerShell commands from the repository root.
@@ -162,6 +174,7 @@ npm.cmd run build
 | [UI design references](docs/design-references.md) | Mobile screens, chart markers, component palette, and open design choices |
 | [MVP requirements](docs/requirements.md) | Required behavior and how to verify it |
 | [MVP work plan](docs/work-plan.md) | Delivery milestones and acceptance checks |
+| [Release checks](docs/release-checks.md) | Local coverage and outstanding hosted checks for all 37 requirements |
 | [Account, workspace and research API](docs/openapi.yaml) | Authentication, sessions, profile settings, chats, messages and plan status |
 | [Pre-development decision plan](docs/development-roadmap.md) | Open questions, discussion order, and readiness to start coding |
 | [Architecture overview](docs/architecture.md) | Technology choices, system responsibilities, and open design questions |

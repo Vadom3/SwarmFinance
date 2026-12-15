@@ -1,9 +1,11 @@
 import { expect, test } from '@playwright/test'
 import { resolve } from 'node:path'
+import { copy } from '../src/copy'
 
 test.use({ channel: 'msedge', viewport: { width: 360, height: 800 } })
 
-test('event panels preserve a private chat across sizes and start fresh on reopen', async ({ page }) => {
+for (const language of ['en', 'uk', 'pl'] as const) test('private event panel and history ' + language, async ({ page }) => {
+  const t = copy[language]
   const end = Date.UTC(2026, 11, 14, 12)
   const summary = { start_ms: end - 900000, end_ms: end, minutes: 15, symbol: 'SOL',
     low: 100, high: 104, open: 100, last: 104, change_pct: 4, market_cap: null, volume_24h: null,
@@ -30,7 +32,7 @@ test('event panels preserve a private chat across sizes and start fresh on reope
     }
     const data: Record<string, unknown> = {
       '/api/auth/session/': { username: 'demo', csrfToken: 'test' },
-      '/api/profile/': { names: {}, language: 'en', avatar: 0 },
+      '/api/profile/': { names: {}, language, avatar: 0 },
       '/api/chats/': sent.length ? [chat] : [], '/api/chats/1/': thread,
       '/api/assets/': [{ name: 'Solana', coin_id: 'solana', symbol: 'SOL', listed: true }],
       '/api/monitoring/': { active: true, available: true, threshold_pct: 3, ai_limit: 0 },
@@ -41,7 +43,7 @@ test('event panels preserve a private chat across sizes and start fresh on reope
   })
   const click = (name: string) => page.getByRole('button', { name, exact: true }).click()
   await page.goto('https://demo.invalid/')
-  await click('Charts')
+  await click(t.charts)
   await expect(page.locator('.reportList h4')).toHaveCount(2)
   const marker = page.locator('.plot button').filter({ hasText: '5' })
   await marker.click()
@@ -49,10 +51,10 @@ test('event panels preserve a private chat across sizes and start fresh on reope
   await expect(panel).toContainText('Event 21')
   await expect(panel.locator('article a')).toHaveCount(5)
   await panel.locator('textarea').fill('Why?')
-  await click('Send')
+  await click(t.send)
   await expect(panel).toContainText('Private reply')
   await panel.locator('textarea').fill('Another question')
-  for (const size of ['Expanded', 'Full screen', 'Compact']) {
+  for (const size of t.panelSizes.split(',').reverse()) {
     await click(size)
     await expect(panel).toContainText('Private reply')
     await expect(panel.locator('textarea')).toHaveValue('Another question')
@@ -66,8 +68,8 @@ test('event panels preserve a private chat across sizes and start fresh on reope
   await page.locator('.reportList button').last().click()
   await expect(panel).toContainText('Event 22')
   await page.keyboard.press('Escape')
-  await click('Chat')
-  await click('Chat history')
+  await click(t.chat)
+  await click(t.history)
   await click(chat.title)
   await expect(page.getByRole('log')).toContainText('Private reply')
   expect(sent).toEqual([21])

@@ -61,6 +61,10 @@ The [release rehearsal](../deploy/verify.py) checks migrations, admin static col
 
 ## Wider MVP
 
+Step 10.1 adds MetaMask Connect for desktop QR pairing and mobile app handoff. The [browser checks](../frontend/tests/metamask.spec.ts) load the SDK with external connections blocked and exercise cancellation and retry. Physical approval remains pending.
+
+Step 10 adds optional Wallet Standard connection and read-only task status in Admin. Eligible staff can request one paid chart investigation at a time. See [release checks](release-checks.md) for verified local scenarios and pending device and hosted validation.
+
 Step 9 is implemented locally. [Event tests](../backend/research/test_investigations.py) cover report access, isolation, follow-ups and deletion. The [mobile walkthrough](../frontend/tests/event-chat.spec.ts) checks grouped links, panel sizes, reopening and history with simulated responses. After building in `frontend`, run `npx playwright test -c playwright.offline.config.ts` with Edge installed. Apply `workspace.0003_event_conversations` before restarting the web app and worker.
 
 Step 8 is implemented locally. [Queue tests](../backend/research/test_attempts.py) exercise ownership, clarification, cancellation and repeated retries. [Context tests](../backend/research/test_replies.py) cover follow-ups. The [mobile browser test](../frontend/tests/chat-controls.spec.ts) uses simulated responses and a clipboard stub. For deployment, apply `research.0011_chat_controls`, reload Django and restart the worker with the matching build.

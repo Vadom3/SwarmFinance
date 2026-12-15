@@ -1,3 +1,4 @@
+import json
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
@@ -37,6 +38,33 @@ class DiscoveryTests(APITestCase):
             self.assertEqual(category(prompt, resolve(prompt)["ids"]), "solana-meme-coins")
         self.assertEqual(resolve("Compare SOL and BONK on Solana")["ids"], ["solana", "bonk"])
         self.assertEqual(resolve("Порівняй BONK та WIF")["ids"], ["bonk", "dogwifcoin"])
+
+    def test_release_walkthroughs_in_profile_languages(self):
+        sol = SolanaAsset.objects.get(pk="solana")
+        for language, research, compare, discover, answer in [
+            ("en", "What changed for SOL?", "Compare BONK and WIF", "Find Solana tokens", "Saved evidence"),
+            ("uk", "Що змінилося для SOL?", "Порівняй BONK і WIF", "Знайди токени Solana", "Збережені дані"),
+            ("pl", "Co zmieniło się dla SOL?", "Porównaj BONK i WIF", "Znajdź tokeny Solana", "Zapisane dane"),
+        ]:
+            with self.subTest(language=language):
+                self.client.patch("/api/profile/", {"language": language}, format="json")
+                self.assertEqual(self.client.get("/api/profile/").json()["language"], language)
+                self.http.reset_mock()
+                self.http.return_value = {"status": "completed", "output": [
+                    {"type": "message", "content": [{"type": "output_text", "text": answer}]}]}
+                with patch("research.replies.observations", return_value=[sample(sol, 100, 1)]):
+                    result = self.ask(research)
+                    self.assertEqual(result["charts"][0]["coin_id"], "solana")
+                    self.assertEqual(result["answer"], answer)
+                with patch("research.replies.observations", return_value=self.charts), patch(
+                        "research.replies.shortlist", return_value=(self.assets, None)) as screen:
+                    for prompt in [compare, discover]:
+                        table = self.ask(prompt)["comparison"]
+                        self.assertEqual({row["coin_id"] for row in table["rows"]}, {"bonk", "dogwifcoin"})
+                    screen.assert_called_once()
+                self.assertEqual(self.http.call_count, 9)
+                for call in self.http.call_args_list:
+                    self.assertIn(f"using {language} if unclear", json.loads(call.args[3])["instructions"])
         self.assertEqual(resolve("Compare BONK vs ZZZZZ")["choices"], [])
         self.assertIsNone(category("Compare BONK and WIF tokens", ["bonk", "dogwifcoin"]))
 
