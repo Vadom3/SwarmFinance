@@ -57,7 +57,9 @@ export type AgentReply = {
 export type Attempt = {
   id: number
   search_mode: Exclude<SearchMode, 'auto'>
-  status: 'queued' | 'running' | 'prepared' | 'answered' | 'failed'
+  status: 'queued' | 'running' | 'prepared' | 'answered' | 'failed' | 'stopped' | 'waiting_input'
+  exchanges?: { prompt: string; reply: string }[]
+  options?: { name: string; symbol: string; coin_id: string; mint: string }[]
   error_code: string
   result: AgentReply & {
     agents: Role[]
@@ -67,6 +69,7 @@ export type Attempt = {
   } | null
 }
 export type Question = { id: number; target: Role; text: string; attempt: Attempt | null }
+export type Control = (id: number, action: 'stop' | 'retry' | 'clarify', text?: string) => Promise<boolean>
 export type Thread = Chat & { messages: Question[] }
 
 export type Agent = { role: Role; index: number; name: string; specialty: string; description: string; status: string }

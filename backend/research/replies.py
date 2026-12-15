@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 
 from .models import Attempt, SolanaAsset
 from .evidence import minutes, observations
-from .discovery import category, comparison, shortlist
+from .discovery import CRITERIA, category, comparison, shortlist
 from .catalog import identity
 from .selection import resolve
 from .market import MARKET_GUIDANCE, verified_percentages
@@ -59,25 +59,45 @@ class Context:
     comparison: dict | None = None
 
 
+FOLLOW_UP = re.compile(
+    r"\b(it|its|them|these|those|both|same|instead|only|narrow|which one|and what|"
+    r"їх|вони|нього|них|обидв\w*|лише|тільки|тепер|а якщо|а за|"
+    r"ich|oba|obie|te same|tylko|teraz|a jeśli|a co)\b|" + "|".join(CRITERIA.values()), re.I)
+
+
+def conversation_turn(question):
+    turns = [{"role": "user", "content": question.text}]
+    for pair in (question.asset_selection or {}).get("exchanges", []):
+        turns.extend([{"role": "assistant", "content": pair["prompt"]},
+                      {"role": "user", "content": pair["reply"]}])
+    return turns
+
+
 def load_context(question):
     config = ProviderConfig.load()
     if not config.openai_key:
         raise ProviderError("auth")
     profile = getattr(question.chat.owner, "profile", None)
     language = getattr(profile, "language", "en")
-    previous = Attempt.objects.filter(
-        question__chat_id=question.chat_id, question_id__lt=question.id, status=Attempt.State.ANSWERED,
-    ).select_related("question").order_by("-question_id")[:3]
+    previous = list(question.chat.messages.filter(
+        pk__lt=question.pk, attempts__status=Attempt.State.ANSWERED,
+    ).distinct().order_by("-pk").prefetch_related("attempts")[:3])
     messages = []
-    for item in reversed(list(previous)):
-        messages.extend([
-            {"role": "user", "content": item.question.text},
-            {"role": "assistant", "content": item.result["answer"]},
-        ])
-    messages.append({"role": "user", "content": question.text})
+    last_ids = []
+    for earlier in reversed(previous):
+        item = next(a for a in earlier.attempts.all() if a.status == Attempt.State.ANSWERED)
+        messages.extend(conversation_turn(earlier))
+        messages.append({"role": "assistant", "content": item.result["answer"]})
+        table = item.result.get("comparison") or {}
+        rows = table.get("rows") or item.result.get("charts") or []
+        last_ids = (earlier.asset_selection or {}).get("ids") or [
+            row["coin_id"] for row in rows if row.get("coin_id")] or last_ids
+    messages.extend(conversation_turn(question))
     selection = question.asset_selection or resolve(question.text)
     ids = selection.get("ids", [])
     group = category(question.text, ids)
+    if not ids and not group and last_ids and (FOLLOW_UP.search(question.text) or minutes(question.text) != 1440):
+        ids = last_ids
     scope = None
     if group:
         assets, scope = shortlist(config, group, question.text)
@@ -97,8 +117,11 @@ def load_context(question):
                    messages, charts, [identity(asset) for asset in assets], table)
 
 
-def answer(question, search_mode="off"):
-    return reply(load_context(question), question.target, search_mode)
+def answer(question, search_mode="off", *, still_running=None):
+    context = load_context(question)
+    if still_running is not None and not still_running():
+        return {}
+    return reply(context, question.target, search_mode)
 
 
 def reply(context, role, search_mode="off", *, team=False, reports=None):

@@ -45,7 +45,9 @@ Live CoinGecko checks returned one-day charts and pool data for BONK and WIF and
 2. **Comparison.** Compare BONK and WIF, then request a shortlist without giving names. Verify consistent periods, criteria and limitations.
 3. **Charts.** Detect a move with the browser closed, reopen Charts, inspect the marker and run a manual investigation. Show a saved report to another user without exposing private conversations. Label recorded replays clearly. Never present fixtures as live results.
 
-## Remaining required MVP work
+## Wider MVP
+
+Step 8 is implemented locally. [Queue tests](../backend/research/test_attempts.py) exercise ownership, clarification, cancellation and repeated retries. [Context tests](../backend/research/test_replies.py) cover follow-ups. The [mobile browser test](../frontend/tests/chat-controls.spec.ts) uses simulated responses and a clipboard stub. For deployment, apply `research.0011_chat_controls`, reload Django and restart the worker with the matching build.
 
 | Step | Deliverable | Acceptance check | Requirements |
 | --- | --- | --- | --- |

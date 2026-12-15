@@ -23,6 +23,10 @@
 .messages article { background: #1b334d; padding: 14px 18px; border-radius: 16px 16px 16px 3px; width: fit-content; max-width: min(90%,620px); white-space: pre-wrap; }
 .messages .mine { align-self: flex-end; background: #10473f; border-radius: 16px 16px 3px 16px; }
 .research-status { font-size: 14px; color: #b7eada; }
+.replyActions { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 10px; border-top: 1px solid var(--line); }
+.messages .replyActions button { display: inline-flex; gap: 6px; align-items: center; min-height: 44px;
+  padding: 4px 0; color: var(--mint); font-size: 14px; text-decoration: none; }
+.messages .replyActions .stopRun { color: #ffaaaa; }
 .agent-answer a, .research-status button { color: var(--mint); font-size: 14px; text-decoration: underline; }
 .agent-answer a { display: block; margin-top: 12px; }
 .agent-answer .citation { display: inline; margin: 0 3px; font-weight: 650; }

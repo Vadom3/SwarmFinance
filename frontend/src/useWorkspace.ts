@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { copy } from './copy'
-import type { Attempt, SearchMode } from './models'
+import type { Attempt, Control, SearchMode } from './models'
 import { getTeam, type Chat, type Profile, type Question, type Thread } from './models'
 
 export function useWorkspace(token: string) {
@@ -14,9 +14,14 @@ export function useWorkspace(token: string) {
   const team = getTeam(t, profile?.names ?? {})
   const onAttempt = useCallback((attempt: Attempt) => {
     setThread(current => current && ({ ...current, messages: current.messages.map(message =>
-      message.attempt?.id === attempt.id ? { ...message, attempt } : message) }))
+      message.attempt?.id === attempt.id && ['queued', 'running'].includes(message.attempt.status)
+        ? { ...message, attempt } : message) }))
   }, [])
   for (const { attempt, target } of thread?.messages ?? []) {
+    if (attempt?.status === 'waiting_input' || attempt?.status === 'queued') {
+      const agent = team.find(a => a.role === target)
+      if (agent?.status === t.idle) agent.status = t[attempt.status]
+    }
     if (attempt?.status !== 'running') continue
     const reports = attempt.result?.reports
     for (const agent of team) {
@@ -34,7 +39,6 @@ export function useWorkspace(token: string) {
       method, body: JSON.stringify(data),
       headers: { 'Content-Type': 'application/json', 'X-CSRFToken': token },
     })
-    if (response.status === 403) location.reload()
     if (!response.ok) throw new Error(String(response.status))
     return response.status === 204 ? undefined : response.json()
   }
@@ -44,7 +48,9 @@ export function useWorkspace(token: string) {
     setError('')
     try { await action(); return true }
     catch (e) {
-      setError(invalid && e instanceof Error && e.message === '400' ? invalid : t.error)
+      const code = e instanceof Error ? e.message : ''
+      setError(code === '403' ? t.accessDenied : code === '409' ? t.changedRun :
+        invalid && code === '400' ? invalid : t.error)
       return false
     } finally { setBusy(false) }
   }
@@ -61,7 +67,23 @@ export function useWorkspace(token: string) {
     return () => { document.documentElement.lang = 'en' }
   }, [language])
 
+  const waiting = thread?.messages.find(m => m.attempt?.status === 'waiting_input')
+  const control: Control = (id, action, text) => run(async () => {
+    if (!thread) return
+    let updated: Attempt
+    try {
+      updated = await api<Attempt>('research/' + id + '/', 'POST', { action, text })
+    } catch (e) {
+      if (e instanceof Error && e.message === '409') setThread(await api<Thread>('chats/' + thread.id + '/'))
+      throw e
+    }
+    setThread(current => current && ({ ...current, messages: current.messages.map(m =>
+      m.attempt?.id === id ? { ...m, attempt: updated } : m) }))
+    setChats(await api<Chat[]>('chats/'))
+  }, t.invalidAsset)
+
   function send(text: string, searchMode: SearchMode) {
+    if (waiting?.attempt) return control(waiting.attempt.id, 'clarify', text)
     const target = team.find(agent => {
       const prefix = '@' + agent.name.toLowerCase()
       return text.toLowerCase().startsWith(prefix) && /^[\s,:!?]|^$/.test(text.slice(prefix.length))
@@ -104,6 +126,6 @@ export function useWorkspace(token: string) {
     await api('profile/password/', 'POST', Object.fromEntries(data))
   }, t.invalid)
 
-  return { profile, chats, thread, team, t, error, busy, send, update, open, pin, remove, onAttempt,
+  return { profile, chats, thread, team, t, error, busy, send, update, open, pin, remove, onAttempt, control, waiting,
     changePassword, clearError: () => setError(''), reset: () => setThread(undefined) }
 }

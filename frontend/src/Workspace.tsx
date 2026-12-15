@@ -54,12 +54,12 @@ export function Workspace({ username, token, logo, logout }: Props) {
     <main>
       <Alert message={error} />
       {tab === 'chat' && <>
-        <Conversation t={t} busy={busy} thread={thread} team={team} help={help} onAttempt={workspace.onAttempt}
+        <Conversation t={t} busy={busy} thread={thread} team={team} help={help} onAttempt={workspace.onAttempt} control={workspace.control}
           onHistory={() => setOverlay('history')} onNew={() => { workspace.reset(); clearDraft() }}
           onHelp={() => setHelp(true)} onExample={example => compose([draft, example].filter(Boolean).join(' '))}>
           <Composer inputRef={composer} value={draft} busy={busy} onChange={setDraft}
-            placeholder={t.ask} sendLabel={t.send}
-            note={<span className="search-mode">
+            placeholder={workspace.waiting ? t.clarify : t.ask} limit={workspace.waiting ? 500 : 4000} sendLabel={t.send}
+            note={workspace.waiting ? <span>{t.waiting_input} · {workspace.waiting.text.slice(0, 60)}</span> : <span className="search-mode">
               <SelectField label={t.searchMode} value={mode} disabled={busy}
                 onChange={event => setMode(event.target.value as SearchMode)}>
                 <option value="auto">{t.auto}</option><option value="web">{t.web}</option>
@@ -68,8 +68,8 @@ export function Workspace({ username, token, logo, logout }: Props) {
               <span>{t.note}</span>
             </span>}
             onSend={async text => { if (await workspace.send(text, mode)) setDraft('') }}
-            leading={<><IconButton className="mention" disabled={busy} label={t.mention}
-              onClick={() => setOverlay('picker')}>@</IconButton>
+            leading={<>{!workspace.waiting && <IconButton className="mention" disabled={busy} label={t.mention}
+              onClick={() => setOverlay('picker')}>@</IconButton>}
               <IconButton className="mention" disabled={busy} label={t.pickToken}
                 onClick={() => setOverlay('tokens')}>$</IconButton></>} />
         </Conversation>

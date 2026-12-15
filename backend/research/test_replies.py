@@ -50,6 +50,18 @@ class ReplyTests(TestCase):
         self.assertIsNone(sol_snapshot(self.config))
         self.assertIsNone(sol_snapshot(self.config))
 
+    def test_follow_up_uses_latest_retry_once_and_previous_assets(self):
+        from .replies import load_context
+        prior = Message.objects.create(chat=self.chat, text="Compare BONK and SOL",
+                                       asset_selection={"ids": ["bonk", "solana"]})
+        for i in [1, 2]:
+            Attempt.objects.create(question=prior, number=i, status="answered", result={"answer": str(i)})
+        question = Message.objects.create(chat=self.chat, text="Only liquidity for the last hour")
+        with patch("research.replies.observations", return_value=[]):
+            context = load_context(question)
+        self.assertEqual([a["coin_id"] for a in context.assets], ["bonk", "solana"])
+        self.assertEqual([m["content"] for m in context.messages], [prior.text, "2", question.text])
+
     def test_provider_failure_has_no_automatic_retry(self):
         self.http.side_effect = ProviderError("quota")
         job = Attempt.objects.create(question=Message.objects.create(chat=self.chat, text="Hi"))

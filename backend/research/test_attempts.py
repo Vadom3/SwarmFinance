@@ -38,9 +38,76 @@ class AttemptTests(APITransactionTestCase):
         self.assertEqual(self.client.get(self.status_url).status_code, 403)
         self.client.force_login(get_user_model().objects.create_user("another"))
         self.assertEqual(self.client.get(self.status_url).status_code, 404)
+        for action in ("stop", "retry", "clarify"):
+            self.assertEqual(self.command(action).status_code, 404)
         self.client.force_login(self.owner)
         self.assertEqual(self.client.delete(self.path).status_code, 204)
         self.assertFalse(Attempt.objects.exists())
+
+    def command(self, action, **data):
+        return self.client.post(self.status_url, {"action": action, **data}, format="json")
+
+    def test_stop_retry_and_reject_duplicate_retry(self):
+        self.assertEqual(self.command("stop").json()["status"], "stopped")
+        self.assertIsNone(run_once())
+        new = self.command("retry").json()
+        self.assertEqual(new["question_id"], self.question["id"])
+        self.assertEqual(new["search_mode"], self.attempt["search_mode"])
+        self.assertEqual(new["number"], 2)
+        self.assertEqual(self.command("retry").status_code, 409)
+        run_once()
+        self.assertEqual(self.command("retry").status_code, 409)
+        self.assertEqual(Attempt.objects.count(), 2)
+        self.assertEqual(self.client.get(self.path).json()["messages"][0]["attempt"]["id"], new["id"])
+
+    def test_stop_during_synthesis_discards_late_output(self):
+        def finish(context, role, *args, **kwargs):
+            if role == "coordinator":
+                self.assertEqual(self.command("stop").json()["status"], "stopped")
+            return {"answer": "reply"}
+        self.agent.side_effect = finish
+        run_once()
+        result = self.client.get(self.status_url).json()
+        self.assertEqual(result["status"], "stopped")
+        self.assertNotIn("answer", result["result"])
+        self.assertEqual(len(result["result"]["reports"]), 2)
+
+    def test_ambiguous_choice_survives_reopen(self):
+        from research.models import SolanaAsset
+        from workspace.models import Message
+        for coin_id in ("first", "second", "other"):
+            SolanaAsset.objects.create(coin_id=coin_id, symbol="XX", name=coin_id)
+        Message.objects.filter(pk=self.question["id"]).update(
+            text="Why $XX?", asset_selection={"term": "XX", "choices": ["first", "second"]})
+        run_once()
+        paused = self.client.get(self.path).json()["messages"][0]["attempt"]
+        self.assertEqual({a["coin_id"] for a in paused["options"]}, {"first", "second"})
+        self.assertEqual(self.command("clarify", text="$XX[other]").status_code, 400)
+        self.assertEqual(self.command("clarify", text="$XX[first]").status_code, 200)
+        run_once()
+        saved = self.client.get(self.path).json()["messages"][0]["attempt"]
+        self.assertEqual(saved["status"], "answered")
+        self.assertEqual(saved["exchanges"], [{"prompt": paused["result"]["answer"], "reply": "$XX[first]"}])
+        self.assertEqual(Message.objects.get().asset_selection["ids"], ["first"])
+
+    def test_resume_same_attempt_with_corrected_symbol(self):
+        from research.models import SolanaAsset
+        from workspace.models import Message
+        Message.objects.filter(pk=self.question["id"]).update(
+            text="Compare $UNKNOWN with SOL", asset_selection={"term": "UNKNOWN", "choices": []})
+        run_once()
+        self.assertEqual(self.client.get(self.status_url).json()["status"], "waiting_input")
+        self.assertEqual(self.command("clarify", text="try again").status_code, 400)
+        for coin_id, symbol in (("bonk", "BONK"), ("solana", "SOL")):
+            SolanaAsset.objects.get_or_create(coin_id=coin_id, defaults={"symbol": symbol, "name": coin_id})
+        resumed = self.command("clarify", text="$BONK[bonk]").json()
+        self.assertEqual(resumed["status"], "queued")
+        self.assertEqual(resumed["id"], self.attempt["id"])
+        self.assertEqual(resumed["exchanges"][0]["reply"], "$BONK[bonk]")
+        self.assertEqual(self.command("clarify", text="WIF").status_code, 409)
+        self.assertEqual(set(Message.objects.get().asset_selection["ids"]), {"bonk", "solana"})
+        run_once()
+        self.assertEqual(Attempt.objects.get().status, "answered")
 
     def test_command_processes_one_at_a_time_and_persists_results(self):
         response = self.client.post(self.path + "messages/", {

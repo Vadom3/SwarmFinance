@@ -27,7 +27,7 @@ LABELS = {
 }
 
 
-def resolve(text):
+def resolve(text, corrections=None):
     active = SolanaAsset.objects.filter(active=True)
     found = {}
     text = re.sub(r"^@(?:Market Analyst|Price Movement Analyst|\S+)", "", text, flags=re.I)
@@ -64,6 +64,9 @@ def resolve(text):
         by_mint[asset.mint].append(asset)
 
     def choose(term, matches):
+        if corrections and term.casefold() in corrections:
+            found[corrections[term.casefold()]] = True
+            return
         if len(matches) > 1:
             listed = [a for a in matches if a.listed]
             if len(listed) == 1:
@@ -80,7 +83,10 @@ def resolve(text):
         if ref[2]:
             selected = by_id.get(ref[2])
             if not selected or (ref[1] and selected.symbol != ref[1].upper()):
-                return {"term": ref[0], "choices": []}
+                issue = choose(ref[0], [])
+                if issue:
+                    return issue
+                continue
             found[selected.pk] = True
         else:
             if ref[3].isdecimal() or any(a.pk in found for a in by_symbol[ref[3].upper()]):
@@ -116,7 +122,11 @@ def resolve(text):
                        by_symbol[word.upper()] or by_name[word.lower()])
         prefix = words[index - 1].lower() if index else ""
         if comparing and not matches and re.fullmatch(r"[A-Z]{2,15}", word) and word not in {"DEX", "NFT", "USD"}:
-            return {"term": word, "choices": []}
+            issue = choose(word, [])
+            if issue:
+                return issue
+            index += 1
+            continue
         named = prefix in prefixes or (found and prefix in {"and", "і", "та", "i", "oraz"})
         if matches and (size > 1 or alias or word.isupper() or word.istitle() or named
                         or any(a.listed for a in matches) or len(words) == 1):

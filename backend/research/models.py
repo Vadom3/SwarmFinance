@@ -127,6 +127,8 @@ class Attempt(models.Model):
         QUEUED = "queued"
         RUNNING = "running"
         PREPARED = "prepared"
+        WAITING_INPUT = "waiting_input"
+        STOPPED = "stopped"
         ANSWERED = "answered"
         FAILED = "failed"
 
@@ -145,6 +147,6 @@ class Attempt(models.Model):
         indexes = [models.Index(fields=["status", "id"])]
         constraints = [
             models.UniqueConstraint(fields=["question", "number"], name="unique_question_attempt"),
-            models.UniqueConstraint(fields=["question"], condition=models.Q(status__in=["queued", "running"]),
+            models.UniqueConstraint(fields=["question"], condition=models.Q(status__in=["queued", "running", "waiting_input"]),
                                     name="one_active_attempt"),
         ]

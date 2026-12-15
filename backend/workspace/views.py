@@ -42,6 +42,8 @@ class Question(serializers.ModelSerializer):
         return AttemptSummary(latest).data if latest else None
 
     def create(self, validated_data):
+        from research.access import require_access
+        require_access(validated_data["chat"].owner)
         mode = resolve_mode(validated_data["text"], validated_data.pop("search_mode"))
         message = super().create({**validated_data, "asset_selection": resolve(validated_data["text"])})
         Attempt.objects.create(question=message, search_mode=mode)

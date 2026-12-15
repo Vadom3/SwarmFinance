@@ -5,6 +5,7 @@ from datetime import timedelta
 
 from django.utils import timezone
 
+from .access import allowed
 from .models import Attempt
 from .replies import answer, load_context, reply
 from .transport import ProviderError
@@ -21,10 +22,12 @@ def prepare_plan(question):
 
 
 def run_team(job, result, active):
-    context = load_context(job.question)
     reports = result["reports"]
     result["stage"] = "researching"
     if not active.update(result=result):
+        return
+    context = load_context(job.question)
+    if not active.exists():
         return
     with ThreadPoolExecutor(max_workers=2) as pool:
         tasks = {
@@ -82,15 +85,17 @@ def process_job(job, active):
             profile = getattr(job.question.chat.owner, "profile", None)
             result = {"agents": [job.question.target], "synthesis": False,
                       "answer": clarification(selection, getattr(profile, "language", "en"))}
-            active.filter(pk=job.pk).update(status=Attempt.State.ANSWERED, result=result, finished=timezone.now())
+            active.filter(pk=job.pk).update(status=Attempt.State.WAITING_INPUT, result=result)
             return job.pk
+        if not allowed(job.question.chat.owner):
+            raise ProviderError("access")
         result = prepare_plan(job.question)
         if not active.filter(pk=job.pk).exists():
             return job.pk
         if result["synthesis"]:
             run_team(job, result, active.filter(pk=job.pk))
         else:
-            result.update(answer(job.question, job.search_mode))
+            result.update(answer(job.question, job.search_mode, still_running=active.filter(pk=job.pk).exists))
     except ProviderError as error:
         active.filter(pk=job.pk).update(status=Attempt.State.FAILED, error_code=str(error),
                                         finished=timezone.now())

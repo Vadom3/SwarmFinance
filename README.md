@@ -42,7 +42,14 @@ $env:DJANGO_DEBUG = '1'
 .\.venv\Scripts\python.exe backend/manage.py research_worker
 ```
 
-Use `research_worker --once` to process at most one question and exit. Without a worker, messages stay queued. Set credentials before starting it. A full team run normally makes three GPT-4o mini requests, with search tools available only to the Researcher. A direct specialist mention or simple greeting uses one reply. OpenAI calls are billable with no application spending cap. The current question and up to three previously answered exchanges from the same chat go to OpenAI with `store: false`. The worker does not automatically retry failed calls. Older plans can be copied into the composer and sent manually.
+Use `research_worker --once` to process at most one question and exit. Without a worker, messages stay queued. Set credentials before starting it. A full team run normally makes three GPT-4o mini requests, with search tools available only to the Researcher. A direct specialist mention or simple greeting uses one reply. OpenAI calls are billable with no application spending cap. The current question and up to three previously answered exchanges from the same chat go to OpenAI with `store: false`.
+
+### Chat controls
+
+- When asked to identify an asset, select a match or send a single ticker, mint or `$BONK[bonk]`. The same attempt resumes. Reopen the chat to see the clarification.
+- After comparing assets, try “Only compare their liquidity over one hour.” Name a specific asset to narrow the selection.
+- **Copy answer** copies the agent's text. **Stop research** prevents late results from appearing. Requests already sent can still incur charges.
+- **Retry request** starts a new billable attempt with the original agent and search mode. Chat shows the latest attempt. Failed calls never retry automatically.
 
 ### Usage and costs
 

@@ -1,4 +1,6 @@
-import type { AgentReply, Attempt, Labels, Role } from '../models'
+import { Fragment, useState, type ReactNode } from 'react'
+import { Check, Copy, RotateCcw, Square } from 'lucide-react'
+import type { AgentReply, Attempt, Control, Labels, Role } from '../models'
 import { useAttempt } from '../useAttempt'
 import { Button } from '../ui/controls'
 import { CitedText } from '../ui/CitedText'
@@ -10,11 +12,28 @@ type Props = {
   author: string
   t: Labels
   names: Map<Role, string>
-  onRetry: () => void
+  busy: boolean
+  control: Control
   onUpdate: (attempt: Attempt) => void
 }
 
-function Answer({ author, result, t }: { author: string; result: AgentReply; t: Labels }) {
+function CopyReply({ text, t }: { text: string; t: Labels }) {
+  const [state, setState] = useState<'idle' | 'copied' | 'error'>('idle')
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(text)
+      setState('copied')
+      window.setTimeout(() => setState('idle'), 2000)
+    } catch { setState('error') }
+  }
+  return <>
+    <Button onClick={copy} aria-live="polite">{state === 'copied'
+      ? <><Check size={16}/>{t.copied}</> : <><Copy size={16}/>{t.copyReply}</>}</Button>
+    {state === 'error' && <small role="alert">{t.copyFailed}</small>}
+  </>
+}
+
+function Answer({ author, result, t, children }: { author: string; result: AgentReply; t: Labels; children?: ReactNode }) {
   if (!result.answer) return null
   const locale = document.documentElement.lang
   const price = (value: number) => value.toLocaleString(locale, { maximumSignificantDigits: 7 })
@@ -39,6 +58,7 @@ function Answer({ author, result, t }: { author: string; result: AgentReply; t: 
       {chart.marked_step === null && <div>{t.unverifiedMove}</div>}
       {chart.pool !== undefined && <MarketEvidence data={chart} t={t} compact />}
     </div>)}
+    <div className="replyActions"><CopyReply text={result.answer} t={t}/>{children}</div>
   </article>
 }
 
@@ -52,13 +72,23 @@ function failure(code: string | undefined, mode: Attempt['search_mode'], t: Labe
     : code === 'model' ? t.modelIssue : t.failed
 }
 
-export function ResearchStatus({ attempt, author, t, names, onRetry, onUpdate }: Props) {
+export function ResearchStatus({ attempt, author, t, names, busy, control, onUpdate }: Props) {
   const { paused, refresh } = useAttempt(attempt, onUpdate)
   const { result, status, search_mode: mode } = attempt
   const reports = result?.reports
   const searching = mode === 'x' ? t.searchingX : mode === 'web' ? t.searching : t.running
   const running = result?.stage === 'synthesizing' ? t.synthesizing : reports ? t.coordinating : searching
+  const active = status === 'queued' || status === 'running' || status === 'waiting_input'
+  const action = active
+    ? <Button disabled={busy} className="stopRun" onClick={() => control(attempt.id, 'stop')}>
+        <Square size={14}/>{t.stopRun}</Button>
+    : <Button disabled={busy} title={t.retryCost} onClick={() => control(attempt.id, 'retry')}>
+        <RotateCcw size={16}/>{t.retryRun}</Button>
   return <>
+    {attempt.exchanges?.map((pair, i) => <Fragment key={i}>
+      <article><strong>{author}</strong><p>{pair.prompt}</p></article>
+      <article className="mine"><strong>{t.you}</strong><p>{pair.reply}</p></article>
+    </Fragment>)}
     {reports && <article className="research-status">
       <strong>{author}</strong><p>{t.teamPlan}</p>
     </article>}
@@ -70,14 +100,20 @@ export function ResearchStatus({ attempt, author, t, names, onRetry, onUpdate }:
         ? <article key={role} className="research-status"><strong>{name}</strong><p>{failure(report.error_code, mode, t)}</p></article>
         : <Answer key={role} author={name} result={report} t={t} />
     })}
-    {status === 'answered' && result?.answer ? <Answer author={author} result={result} t={t} /> :
+    {status === 'answered' && result?.answer ? <Answer author={author} result={result} t={t}>{action}</Answer> :
       <article className="research-status" role="status">
         <strong>{author}</strong>
-        {paused ? <Button onClick={refresh}>{t.refreshPlan}</Button> :
+        {status === 'waiting_input' ? <>
+          <p>{result?.answer}</p>
+          <div className="examples">{attempt.options?.map(option =>
+            <Button key={option.coin_id} disabled={busy} onClick={() =>
+              control(attempt.id, 'clarify', '$' + option.symbol + '[' + option.coin_id + ']')}>
+              {option.name} · {option.coin_id}
+            </Button>)}</div>
+        </> : paused && active ? <Button onClick={refresh}>{t.refreshPlan}</Button> :
           <p>{status === 'failed' || status === 'answered' ? failure(attempt.error_code, mode, t) :
             status === 'running' ? running : t[status]}</p>}
-        {(status === 'prepared' || status === 'failed') &&
-          <Button onClick={onRetry}>{t.retryDraft}</Button>}
+        <div className="replyActions">{action}</div>
       </article>}
   </>
 }
