@@ -28,6 +28,7 @@ class CatalogTests(APITestCase):
         self.enterContext(patch("research.providers.ProviderConfig.load",
                                 return_value=ProviderConfig("pro", "fake", "fake", "test")))
         self.http = self.enterContext(patch("research.transport._send"))
+        self.enterContext(patch("research.charts.pool_snapshot", return_value=None))
         self.rows = [{"id": a.pk, "symbol": a.symbol, "name": a.name,
                       "platforms": {"solana": a.mint}} for a in SolanaAsset.objects.all()]
         self.rows.extend([

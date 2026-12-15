@@ -18,6 +18,7 @@ class ReplyTests(TestCase):
         self.config = SimpleNamespace(model="gpt-4o-mini", openai_key="fake-openai", gecko_key="fake-gecko", plan="pro")
         self.enterContext(patch("research.replies.ProviderConfig.load", return_value=self.config))
         self.http = self.enterContext(patch("research.replies.request_json"))
+        self.enterContext(patch("research.charts.pool_snapshot", return_value=None))
         self.chat = Chat.objects.create(owner=get_user_model().objects.create_user("test"), title="mine")
         self.reply = {"status": "completed", "output": [
             {"type": "message", "content": [{"type": "output_text", "text": "Hello"}]},

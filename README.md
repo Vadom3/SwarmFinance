@@ -8,6 +8,8 @@ To investigate a marker, open its pulse icon and draft a question in Chat. Send 
 
 Open **Charts** for CoinGecko USD prices of SOL, BONK and WIF. Choose 15 minutes, one hour or one day. The pulse icon marks the largest percentage move between adjacent samples. Select **Analyze now** to queue one billable Price Movement Analyst report based on price and market statistics. Opening a chart alone does not call OpenAI. Reports for the same observation, range, asset and language are shared. Check the report timestamp before comparing it with newer prices. See the [MVP work plan](docs/work-plan.md).
 
+Charts and detailed Chat answers show realized volatility, maximum drawdown and a single Solana pool when available. Open the pair link to check the pool on GeckoTerminal. Liquidity is the reserve value at retrieval. Volume and swap counts cover the selected rolling period. A dash means unavailable. The 24-hour price change stays independent of the selected period. See [market evidence](docs/architecture.md#market-evidence).
+
 ### Solana catalog and shared listings
 
 Select **$** next to the chat input to browse listed assets. Search the synchronized CoinGecko catalog by name, ticker or exact Solana mint. The picker inserts a reference such as `$JUP[jupiter-exchange-solana]` to preserve identity across listing changes. Combine it with a named agent, for example `@Researcher $JUP`. A unique listed match takes priority for a ticker. If matches remain ambiguous, select a specific result or provide its mint. Native SOL has no token mint.

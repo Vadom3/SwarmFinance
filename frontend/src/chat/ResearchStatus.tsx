@@ -2,6 +2,7 @@ import type { AgentReply, Attempt, Labels, Role } from '../models'
 import { useAttempt } from '../useAttempt'
 import { Button } from '../ui/controls'
 import { CitedText } from '../ui/CitedText'
+import { MarketEvidence } from '../MarketEvidence'
 
 type Props = {
   attempt: Attempt
@@ -34,6 +35,7 @@ function Answer({ author, result, t }: { author: string; result: AgentReply; t: 
       </a>
       {chart.marked_step && <div>{t.markedMove} · {change(chart.marked_step.change_pct)} · {t[chart.marked_step.outcome]}</div>}
       {chart.marked_step === null && <div>{t.unverifiedMove}</div>}
+      {chart.pool !== undefined && <MarketEvidence data={chart} t={t} compact />}
     </div>)}
   </article>
 }

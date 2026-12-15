@@ -23,6 +23,7 @@ class ChartTests(APITestCase):
         self.enterContext(patch("research.charts.ProviderConfig.load",
                                 return_value=ProviderConfig("pro", "fake", "fake", "test")))
         self.http = self.enterContext(patch("research.charts.request_json"))
+        self.enterContext(patch("research.charts.pool_snapshot", return_value=None))
         self.end = int(timezone.now().timestamp() * 1000)
         self.data = {"prices": [[self.end - i * 5 * MINUTE, (100 + i) / 1e7] for i in range(289)],
                      "total_volumes": [[self.end, 31]]}

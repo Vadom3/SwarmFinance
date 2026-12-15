@@ -10,6 +10,7 @@ from rest_framework.decorators import api_view
 from rest_framework.response import Response
 
 from .catalog import identity, source
+from .market import MARKET_GUIDANCE, pool_snapshot, risk, verified_percentages
 from .models import ChartReport, MonitoringPolicy, SolanaAsset
 from .usage import measure, record
 from .providers import COINGECKO, ProviderConfig
@@ -86,6 +87,7 @@ def window(asset, minutes):
     day_start, day_open = prices[0]
     full_day = abs(end - day_start - 1440 * MINUTE) <= 10 * MINUTE
     summary = {
+        **risk(values), "pool": pool_snapshot(asset, minutes),
         **identity(asset), "minutes": minutes, "start_ms": points[0][0], "end_ms": end,
         "open": values[0], "last": last, "low": min(values), "high": max(values),
         "change_pct": (last / values[0] - 1) * 100, "market_cap": metrics["market_caps"],
@@ -145,7 +147,8 @@ def analyze(report):
         "If the step ends at the last observation there is no follow-up evidence. The period is nominal. "
         "volume_24h is a rolling daily volume, not volume within the window. Preserve small price precision. "
         "Do not invent facts, news, causes, predictions or personal advice. State that prices alone cannot "
-        "establish a cause. Give findings only. Never assign research tasks or suggest a checklist."
+        "establish a cause. Give findings only. Never assign research tasks or suggest a checklist. "
+        "Include a measured risk and one relevant pool observation where available." + MARKET_GUIDANCE
     )
     payload = request_json(
         "api.openai.com", "/v1/responses",
@@ -158,7 +161,7 @@ def analyze(report):
     answer, _, _ = cited_text(parts, "off")
     if payload.get("status") != "completed" or not answer.strip():
         raise ProviderError("provider")
-    return answer
+    return verified_percentages(answer, [report.evidence], report.language)
 
 
 def run_chart():

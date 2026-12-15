@@ -6,6 +6,7 @@ import { useAssets, reference, type Asset } from './useAssets'
 import { Button, Choices } from './ui/controls'
 import { Modal } from './ui/Modal'
 import { LinePlot } from './ui/LinePlot'
+import { MarketEvidence } from './MarketEvidence'
 
 type Props = { t: Labels; token: string; analyst: string; onDraft: (question: string) => void }
 const windows = [15, 60, 1440]
@@ -82,6 +83,7 @@ function MarketWindow({ t, asset, color, minutes, token, analyst, onDraft }: Pro
         <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
     </dl>
     <Button className="movement" onClick={marker.onSelect}>{marker.icon}{t.bigMove} · {percent(s.move.change_pct)}</Button>
+    <MarketEvidence data={s} t={t} />
     <div className="analyst">
       <strong>{analyst}</strong>
       <div role="status">

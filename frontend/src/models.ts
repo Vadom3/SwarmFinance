@@ -12,6 +12,17 @@ export type Chat = { id: number; title: string; pinned: boolean; updated: string
 export type SearchMode = 'auto' | 'web' | 'x' | 'off'
 export type Source = { url: string; title: string; published_at?: string }
 export type Citation = { at: number; source: number }
+export type MarketMetrics = {
+  minutes: number
+  samples?: number
+  realized_volatility_pct?: number | null
+  max_drawdown_pct?: number
+  pool?: {
+    address: string; url: string; dex: string; base: string; quote: string
+    base_mint: string; quote_mint: string; retrieved_at: string; minutes: number
+    liquidity_usd: number; volume_usd: number | null; buys: number | null; sells: number | null
+  } | null
+}
 export type AgentReply = {
   answer?: string
   model?: string
@@ -20,11 +31,11 @@ export type AgentReply = {
   sources?: Source[]
   citations?: Citation[]
   snapshot?: { as_of: string; usd: number } | null
-  charts?: {
-    symbol: string; source: string; minutes: number; end_ms: number
+  charts?: (MarketMetrics & {
+    symbol: string; source: string; end_ms: number
     open: number; last: number; change_pct: number
     marked_step?: { change_pct: number; outcome: 'continued' | 'partial' | 'reversed' | 'pending' | 'unchanged' } | null
-  }[]
+  })[]
 }
 export type Attempt = {
   id: number

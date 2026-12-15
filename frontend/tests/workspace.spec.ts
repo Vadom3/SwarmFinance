@@ -37,6 +37,10 @@ test('personal chat, history, agent name and profile persist', async ({ page }, 
       source: 'https://www.coingecko.com/en/coins/bonk',
       points: [[now - 900000, .000012], [now - 600000, .000011], [now - 300000, .000013], [now, .0000125]],
       summary: { symbol, minutes: +minutes, start_ms: now - 900000, end_ms: now, open: .000012, last: .0000125,
+        samples: 4, realized_volatility_pct: 19.25, max_drawdown_pct: -8.333,
+        pool: { base: 'BONK', quote: 'WSOL', dex: 'orca', address: 'example-pool', minutes: +minutes,
+          url: 'https://www.geckoterminal.com/solana/pools/example-pool', liquidity_usd: 100000,
+          volume_usd: null, buys: 0, sells: 12, retrieved_at: '2026-12-13T21:13:00Z' },
         low: .000011, high: .000013, change_pct: 4.167, change_24h_pct: -1.5, market_cap: 10000000, volume_24h: 300000,
         move: { from_ms: now - 600000, to_ms: now - 300000, change_pct: 18.182 } },
       report: analyzed ? { status: 'answered', answer: 'Sample BONK report', observed_ms: now } : null,
@@ -47,6 +51,10 @@ test('personal chat, history, agent name and profile persist', async ({ page }, 
   await button('15 min').click()
   await expect(button('15 min')).toHaveAttribute('aria-pressed', 'true')
   await expect(page.locator('.quote')).toContainText('0.0000125')
+  await expect(page.locator('.marketEvidence')).toContainText('BONK/WSOL')
+  await expect(page.locator('.swapCounts')).toContainText('Buys 0')
+  await expect(page.locator('.riskStats').last()).toContainText('—')
+  await expect(page.locator('.poolHeading a')).toHaveAttribute('href', /geckoterminal.com\/solana\/pools\/example-pool/)
   await button('Analyze now').click()
   await expect(page.locator('.analyst')).toContainText('Sample BONK report')
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)

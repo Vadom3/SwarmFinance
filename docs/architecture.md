@@ -76,6 +76,16 @@ Keep the supported display ranges and chart type independent of the monitoring r
 
 Allow multiple private conversations to reference one chart event and its report. Opening a marker starts with empty message history. Save the thread in the account's Chat history once the user asks a question. Reopening a saved thread by its history entry restores its messages. Keep source records distinct when grouping their markers.
 
+### Market evidence
+
+[Market calculations](../backend/research/market.py) use the observed chart samples. Maximum drawdown is the worst percentage decline from a running peak. Realized volatility is 100 times the square root of the sum of squared log returns, without annualization. It requires three or more prices. Sampling frequency affects both measures.
+
+Use the first eligible pair on page one of [CoinGecko Onchain pools](https://docs.coingecko.com/reference/top-pools-contract-address) in provider order. Match the base mint exactly, verify the pool ID against its address and require positive USD reserves and a WSOL, USDC or USDT quote mint. For native SOL, use [wrapped SOL](https://solana.com/developers/docs/tokens/basics/sync-native) for pool data only. This describes one pool. Swap counts cannot establish unique trader counts or net inflows.
+
+Pool volume and swaps use the 15-minute, hourly or daily bucket at retrieval. The latest price sample has a separate timestamp. Save the observation with each manual report. Each server process caches one additional request per mint across ranges for 60 seconds, including unavailable results. A quota error pauses pool lookups for that host for 60 seconds. Missing fields remain null.
+
+For manual reports and non-search market, movement and coordinator replies, compare explicit percentage magnitudes with rounded chart metrics. An unsupported percentage triggers a calculated summary without another model call. This check cannot verify attribution, direction or claims without a percent sign.
+
 ## Background analysis
 
 Use one shared detection rule for the MVP. Evaluate price changes over 15 minutes using market data before invoking the AI analyst. Keep the window and threshold in the detection rule so later changes, including per-token rules, can reuse the same queue and report generation logic. The observation frequency is independent of the measurement window.

@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 
 import type { Asset } from './useAssets'
+import type { MarketMetrics } from './models'
 
 export type ChartData = {
   source: string
   points: [number, number][]
-  summary: {
-    symbol: string; minutes: number; start_ms: number; end_ms: number
+  summary: MarketMetrics & {
+    symbol: string; start_ms: number; end_ms: number
     open: number; last: number; high: number; low: number; change_pct: number
     market_cap: number | null; volume_24h: number | null; change_24h_pct: number | null
     move: { from_ms: number; to_ms: number; change_pct: number }
@@ -29,7 +30,7 @@ export function useChart({ coin_id }: Asset, minutes: number, token: string) {
         const path = '/api/charts/by-id/' + encodeURIComponent(coin_id) + '/' + minutes + '/'
         const response = await fetch(path, {
           method, headers: { 'X-CSRFToken': token },
-          signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]),
+          signal: AbortSignal.any([controller.signal, AbortSignal.timeout(21000)]),
         })
         if (response.status === 403) location.reload()
         if (!response.ok) throw new Error('chart')

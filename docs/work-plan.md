@@ -6,10 +6,12 @@ The [37 MVP requirements](requirements.md) define acceptance. Steps 1–7 cover 
 
 - Local accounts, personal chat history, agent cards, direct mentions, parallel research, web citations and saved replies are connected. See the [workspace checks](../frontend/tests/workspace.spec.ts) and [queue tests](../backend/research/test_attempts.py).
 - SOL, BONK and WIF have live CoinGecko charts for 15 minutes, one hour and one day. The current pulse marker identifies the largest observed step. Manual reports use market data. A marker can draft a web research question in Chat.
-- Continuous detection, automatic news attribution, autonomous candidate discovery, on-chain pool evidence and production operation still need implementation or verification.
+- Continuous detection, automatic news attribution, autonomous candidate discovery and production operation still need implementation or verification.
 - Step 1 is implemented locally. [Usage tests](../backend/research/test_usage.py) cover account isolation, UTC ranges, automatic job control, failures and report reuse. A temporary live SOL run recorded three Chat model calls, one search and one chart model call. Repeating the chart request added no AI call. The [calculation](architecture.md#usage-accounting) estimates provider usage and still needs invoice reconciliation.
 
 - Step 2 is implemented locally. The [catalog checks](../backend/research/test_catalog.py) cover shared admin listings, stable identity, duplicate symbols and unlisted Chat access. A live Jupiter lookup returned hourly price observations. See [catalog refresh and listing instructions](../README.md#solana-catalog-and-shared-listings).
+
+- Step 3 is implemented locally. [Market checks](../backend/research/test_market.py) cover pool selection, unavailable metrics, rate limits, range changes and risk calculations. Live checks matched pool reserves and swap counts to CoinGecko for all nine SOL, BONK and WIF chart windows. Market Analyst compared SOL with unlisted JUP over one hour.
 
 ## Presentation priorities
 

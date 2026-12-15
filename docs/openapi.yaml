@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: SwarmFinance account, workspace and research API
-  version: 0.10.0
+  version: 0.11.0
   description: Use same-origin cookies. Read session first and send its current csrfToken with each POST, PATCH and DELETE. Refresh the token after a session change.
 paths:
   /api/assets/:
@@ -309,6 +309,33 @@ components:
         symbol: { type: string }
         mint: { type: [string, 'null'], description: Null for native SOL }
         listed: { type: boolean }
+    MarketMetrics:
+      type: object
+      description: Older saved observations may omit these fields.
+      properties:
+        samples: { type: integer, minimum: 2 }
+        realized_volatility_pct:
+          type: [number, 'null']
+          description: Non-annualized root sum of squared log returns in percent. Requires three prices.
+        max_drawdown_pct: { type: number, minimum: -100, maximum: 0 }
+        pool: { $ref: '#/components/schemas/SolanaPool' }
+    SolanaPool:
+      type: [object, 'null']
+      description: First eligible CoinGecko Solana pool for the base mint. Null when unavailable. Counts refer to swaps in the rolling window at retrieval.
+      properties:
+        address: { type: string }
+        dex: { type: string }
+        base: { type: string }
+        base_mint: { type: string }
+        quote: { type: string, enum: [WSOL, USDC, USDT] }
+        quote_mint: { type: string }
+        url: { type: string, format: uri }
+        liquidity_usd: { type: number, exclusiveMinimum: 0 }
+        volume_usd: { type: [number, 'null'], minimum: 0 }
+        buys: { type: [integer, 'null'], minimum: 0 }
+        sells: { type: [integer, 'null'], minimum: 0 }
+        minutes: { type: integer, enum: [15, 60, 1440] }
+        retrieved_at: { type: string, format: date-time }
     Chart:
       type: object
       required: [points, source, summary, report]
@@ -325,7 +352,9 @@ components:
             prefixItems: [{ type: integer }, { type: number }]
         summary:
           type: object
-          allOf: [{ $ref: '#/components/schemas/SolanaAsset' }]
+          allOf:
+            - { $ref: '#/components/schemas/SolanaAsset' }
+            - { $ref: '#/components/schemas/MarketMetrics' }
           properties:
             symbol: { type: string }
             minutes: { type: integer }
@@ -408,6 +437,7 @@ components:
       type: array
       items:
         type: object
+        allOf: [{ $ref: '#/components/schemas/MarketMetrics' }]
         description: CoinGecko USD chart summary with the largest step and optional marker verification.
         properties:
           symbol: { type: string }
