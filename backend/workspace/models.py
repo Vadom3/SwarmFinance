@@ -10,6 +10,7 @@ class Profile(models.Model):
 
 
 class Chat(models.Model):
+    report = models.ForeignKey("research.ChartReport", null=True, on_delete=models.PROTECT, related_name="+")
     owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
     title = models.CharField(max_length=60)
     pinned = models.BooleanField(default=False)

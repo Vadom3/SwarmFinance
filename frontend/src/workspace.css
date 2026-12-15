@@ -164,7 +164,22 @@
 .reportIcon { position: relative; display: grid; place-items: center; min-width: 36px; height: 36px; background: var(--surface); border-radius: 50%; }
 .reportList span + span { flex: 1; }
 .reportList small { display: block; color: var(--muted); margin-top: 3px; max-width: 50vw; }
-.reportDialog { overflow-wrap: anywhere; }
+.reportList h4 { color: var(--muted); font-size: 13px; margin: 18px 0 6px; }
+.reportDialog { overflow-wrap: anywhere; overscroll-behavior: contain; overflow-y: auto; }
+dialog.sheet.reportDialog.panelSize0 { width: min(100%, 520px); max-height: 76dvh; }
+dialog.sheet.reportDialog.panelSize1 { width: min(100%, 860px); max-width: 100%; height: 92dvh; max-height: 92dvh; }
+dialog.sheet.reportDialog.panelSize2 { width: 100%; max-width: 100%; height: 100dvh; max-height: 100dvh;
+  margin: 0; border-radius: 0; padding-inline: max(16px, calc((100% - 980px) / 2)); }
+.panelSizes { display: flex; gap: 4px; background: #08192b; padding: 4px; border-radius: 14px; margin-block: 10px; }
+.panelSizes .ui-button { flex: 1; padding: 4px; gap: 6px; font-size: 13px; min-height: 44px; }
+.panelSizes [aria-pressed=true] { background: #10473f; color: var(--mint); }
+.eventChat { border-top: 1px solid var(--line); margin-top: 18px; padding-top: 16px; }
+.eventChat h3 { display: flex; align-items: center; gap: 8px; color: var(--mint); }
+.eventChat small { display: block; color: var(--muted); margin: 6px 0 12px; }
+.eventChat .messages { position: relative; max-height: 48dvh; margin-bottom: 12px; padding: 8px 0; }
+.eventChat .composer { margin: 0; }
+.eventChat [role=alert] { color: #ffaaaa; }
+@media (max-width: 480px) { .panelSizes .ui-button { flex-direction: column; font-size: 11px; } }
 .reportDialog p { margin: 12px 0; line-height: 1.55; white-space: pre-wrap; }
 .reportDialog h2 { font-size: 22px; margin-top: 12px; }
 .catalysts { margin-block: 14px; overflow-wrap: anywhere; }

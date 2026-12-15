@@ -8,6 +8,7 @@ import { ProfileScreen } from './ProfileScreen'
 import { Charts } from './Charts'
 import { Conversation } from './chat/Conversation'
 import { Composer } from './chat/Composer'
+import { EventChat } from './chat/EventChat'
 import { AgentCard, AgentEditor, AgentPicker } from './chat/Agents'
 import { HistoryDialog } from './chat/History'
 import { TokenPicker } from './chat/TokenPicker'
@@ -36,6 +37,7 @@ export function Workspace({ username, token, logo, logout }: Props) {
   }
 
   function compose(value: string) {
+    if (thread?.report_id) workspace.reset()
     dismiss()
     setTab('chat')
     setDraft(value)
@@ -59,7 +61,8 @@ export function Workspace({ username, token, logo, logout }: Props) {
           onHelp={() => setHelp(true)} onExample={example => compose([draft, example].filter(Boolean).join(' '))}>
           <Composer inputRef={composer} value={draft} busy={busy} onChange={setDraft}
             placeholder={workspace.waiting ? t.clarify : t.ask} limit={workspace.waiting ? 500 : 4000} sendLabel={t.send}
-            note={workspace.waiting ? <span>{t.waiting_input} · {workspace.waiting.text.slice(0, 60)}</span> : <span className="search-mode">
+            note={thread?.report_id ? <span>{t.privateEvent} · #{thread.report_id} · {t.eventSaved}</span> :
+              workspace.waiting ? <span>{t.waiting_input} · {workspace.waiting.text.slice(0, 60)}</span> : <span className="search-mode">
               <SelectField label={t.searchMode} value={mode} disabled={busy}
                 onChange={event => setMode(event.target.value as SearchMode)}>
                 <option value="auto">{t.auto}</option><option value="web">{t.web}</option>
@@ -67,8 +70,8 @@ export function Workspace({ username, token, logo, logout }: Props) {
               </SelectField>
               <span>{t.note}</span>
             </span>}
-            onSend={async text => { if (await workspace.send(text, mode)) setDraft('') }}
-            leading={<>{!workspace.waiting && <IconButton className="mention" disabled={busy} label={t.mention}
+            onSend={async text => { if (await workspace.send(text, thread?.report_id ? 'off' : mode)) setDraft('') }}
+            leading={!thread?.report_id && <>{!workspace.waiting && <IconButton className="mention" disabled={busy} label={t.mention}
               onClick={() => setOverlay('picker')}>@</IconButton>}
               <IconButton className="mention" disabled={busy} label={t.pickToken}
                 onClick={() => setOverlay('tokens')}>$</IconButton></>} />
@@ -76,9 +79,10 @@ export function Workspace({ username, token, logo, logout }: Props) {
         <h2>{t.team}</h2>
         <div className="agents">{team.map(agent =>
           <AgentCard key={agent.role} agent={agent} t={t} busy={busy}
-            onEdit={() => setOverlay({ editing: agent })} onAsk={() => mention(agent)} />)}</div>
+          onEdit={() => setOverlay({ editing: agent })} onAsk={() => mention(agent)} />)}</div>
       </>}
       {tab === 'charts' && <Charts t={t} token={token} analyst={profile.names.movement ?? t.movement}
+        conversation={id => <EventChat key={id} reportId={id} profile={profile} token={token} onSaved={workspace.remember}/>}
         onDraft={question => compose([draft, question].filter(Boolean).join('\n'))} />}
       {tab === 'profile' && <ProfileScreen t={t} busy={busy} username={username} logout={logout} profile={profile}
         update={update} chatCount={chats.length} changePassword={workspace.changePassword} />}

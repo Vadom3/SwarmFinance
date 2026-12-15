@@ -48,7 +48,8 @@ def observations(text, assets):
                                                 asset__listed=True).first()
             if report:
                 data = report.evidence
-                results.append({**data, "source": source(asset), "report_id": report.pk,
+                results.append({**data, "coin_id": asset.pk, "symbol": report.symbol, "minutes": report.minutes,
+                                "source": source(asset), "report_id": report.pk,
                                 "start_utc": utc(data["start_ms"]), "end_utc": utc(data["end_ms"]),
                                 "untrusted_findings": report.findings, "saved_summary": report.answer})
             continue

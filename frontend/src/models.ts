@@ -8,7 +8,7 @@ export const agents = [
 ] as const
 export type Role = typeof agents[number][0]
 export type Profile = { language: keyof typeof copy; avatar: number; names: Partial<Record<Role, string>> }
-export type Chat = { id: number; title: string; pinned: boolean; updated: string }
+export type Chat = { id: number; title: string; pinned: boolean; updated: string; report_id?: number | null }
 export type SearchMode = 'auto' | 'web' | 'x' | 'off'
 export type Source = { url: string; title: string; published_at?: string }
 export type Citation = { at: number; source: number }

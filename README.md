@@ -46,6 +46,8 @@ Use `research_worker --once` to process at most one question and exit. Without a
 
 ### Chat controls
 
+Open a completed report from a source marker or **Charts → Analysis history**. Ask the Price Movement Analyst about that saved window in **Private event chat**. The first message saves a private thread under the symbol and report number in **Chat history**. Resizing keeps messages and drafts. Reopening the marker starts fresh. Answers use a billable model call with saved evidence and no new web search. Opening a report alone makes no model call.
+
 - When asked to identify an asset, select a match or send a single ticker, mint or `$BONK[bonk]`. The same attempt resumes. Reopen the chat to see the clarification.
 - After comparing assets, try “Only compare their liquidity over one hour.” Name a specific asset to narrow the selection.
 - **Copy answer** copies the agent's text. **Stop research** prevents late results from appearing. Requests already sent can still incur charges.

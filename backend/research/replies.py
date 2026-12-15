@@ -93,6 +93,15 @@ def load_context(question):
         last_ids = (earlier.asset_selection or {}).get("ids") or [
             row["coin_id"] for row in rows if row.get("coin_id")] or last_ids
     messages.extend(conversation_turn(question))
+    if question.chat.report_id:
+        report = question.chat.report
+        asset = report.asset
+        charts = observations(f"[report:{report.pk}]", [asset]) if asset.active else []
+        if not charts:
+            raise ProviderError("no_candidates")
+        messages[-1]["content"] = f"[report:{report.pk}] {asset.symbol} · " + question.text
+        return Context(config, language, getattr(profile, "names", {}), question.text, "movement",
+                       messages, charts, [identity(asset)], None)
     selection = question.asset_selection or resolve(question.text)
     ids = selection.get("ids", [])
     group = category(question.text, ids)

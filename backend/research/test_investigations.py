@@ -161,6 +161,52 @@ class InvestigationTests(APITestCase):
         self.assertEqual(UsageEvent.objects.filter(kind="openai", area="monitoring", owner=None).count(), 2)
         self.assertEqual(UsageEvent.objects.filter(kind="openai", area="charts").count(), 1)
 
+    def test_private_event_conversation_keeps_saved_window_and_isolated_history(self):
+        from .worker import run_once
+        self.trigger()
+        run_chart()
+        report = ChartReport.objects.get()
+        original = self.client.get(self.path).json()["history"]
+        data = {"text": "Private question", "report_id": report.pk, "search_mode": "web"}
+        first = self.client.post("/api/chats/", data, format="json").json()
+        url = f"/api/chats/{first['id']}/"
+        self.assertEqual(first["messages"][0]["target"], "movement")
+        self.assertEqual(first["messages"][0]["attempt"]["search_mode"], "off")
+        self.http.return_value = {"status": "completed", "output": [
+            {"type": "message", "content": [{"type": "output_text", "text": "Private explanation"}]}]}
+        self.http.reset_mock()
+        run_once()
+        self.assertEqual(self.client.post(url + "messages/", data, format="json").status_code, 400)
+        self.client.post(url + "messages/", {"text": "And why? [report:999]"}, format="json")
+        run_once()
+        messages = self.client.get(url).json()["messages"]
+        self.assertEqual(len(messages), 2)
+        for message in messages:
+            self.assertEqual(message["attempt"]["status"], "answered")
+            chart = message["attempt"]["result"]["charts"][0]
+            self.assertEqual((chart["report_id"], chart["coin_id"], chart["end_ms"]),
+                             (report.pk, "solana", report.observed_ms))
+        self.assertEqual(self.http.call_count, 2)
+        second = self.client.post("/api/chats/", data, format="json").json()
+        self.assertNotEqual(first["id"], second["id"])
+        self.assertEqual(len(second["messages"]), 1)
+        self.assertEqual(self.client.delete(url).status_code, 204)
+        self.assertEqual(self.client.get(self.path).json()["history"], original)
+        self.client.force_login(get_user_model().objects.create_user("other"))
+        self.assertEqual(self.client.get("/api/chats/").json(), [])
+        self.assertEqual(self.client.get(f"/api/chats/{second['id']}/").status_code, 404)
+        self.assertEqual(self.client.get(self.path).json()["history"], original)
+
+    def test_event_chat_requires_a_published_listed_report(self):
+        self.client.post(self.path)
+        report = ChartReport.objects.get()
+        data = {"text": "Why?", "report_id": report.pk}
+        self.assertEqual(self.client.post("/api/chats/", data, format="json").status_code, 404)
+        run_chart()
+        SolanaAsset.objects.filter(pk=self.asset.pk).update(listed=False)
+        self.assertEqual(self.client.post("/api/chats/", data, format="json").status_code, 404)
+        self.assertEqual(self.client.get("/api/chats/").json(), [])
+
     def test_shared_localized_evidence_and_citations(self):
         event = self.trigger()
         stamp = (event.end - timedelta(minutes=5)).strftime("%Y-%m-%dT%H:%MZ")

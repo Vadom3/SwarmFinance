@@ -3,12 +3,15 @@ import { copy } from './copy'
 import type { Attempt, Control, SearchMode } from './models'
 import { getTeam, type Chat, type Profile, type Question, type Thread } from './models'
 
-export function useWorkspace(token: string) {
-  const [profile, setProfile] = useState<Profile>()
+type Embedded = { reportId: number; profile: Profile; onSaved: (chat: Chat) => void }
+
+export function useWorkspace(token: string, embedded?: Embedded) {
+  const [profile, setProfile] = useState<Profile | undefined>(embedded?.profile)
   const [chats, setChats] = useState<Chat[]>([])
   const [thread, setThread] = useState<Thread>()
   const [error, setError] = useState('')
-  const [busy, setBusy] = useState(true)
+  const [busy, setBusy] = useState(!embedded)
+  const remember = (chat: Chat) => setChats(list => [chat, ...list.filter(c => c.id !== chat.id)])
   const language = profile?.language ?? 'en'
   const t = copy[language]
   const team = getTeam(t, profile?.names ?? {})
@@ -56,6 +59,7 @@ export function useWorkspace(token: string) {
   }
 
   useEffect(() => {
+    if (embedded) return
     void run(async () => {
       const [settings, list] = await Promise.all([api<Profile>('profile/'), api<Chat[]>('chats/')])
       setProfile(settings)
@@ -63,6 +67,7 @@ export function useWorkspace(token: string) {
     })
   }, [])
   useEffect(() => {
+    if (embedded) return
     document.documentElement.lang = language
     return () => { document.documentElement.lang = 'en' }
   }, [language])
@@ -79,7 +84,10 @@ export function useWorkspace(token: string) {
     }
     setThread(current => current && ({ ...current, messages: current.messages.map(m =>
       m.attempt?.id === id ? { ...m, attempt: updated } : m) }))
-    setChats(await api<Chat[]>('chats/'))
+    const list = await api<Chat[]>('chats/')
+    setChats(list)
+    const saved = list.find(c => c.id === thread.id)
+    if (saved) embedded?.onSaved(saved)
   }, t.invalidAsset)
 
   function send(text: string, searchMode: SearchMode) {
@@ -95,10 +103,12 @@ export function useWorkspace(token: string) {
         const { chat, message } = await api<{ chat: Chat; message: Question }>(
           'chats/' + thread.id + '/messages/', 'POST', request)
         next = { ...chat, messages: [...thread.messages, message] }
-      } else next = await api<Thread>('chats/', 'POST', request)
+      } else next = await api<Thread>('chats/', 'POST', { ...request, report_id: embedded?.reportId })
       setThread(current => thread && current?.id === next.id
         ? { ...next, messages: [...current.messages, next.messages[next.messages.length - 1]] } : next)
-      setChats([next, ...chats.filter(c => c.id !== next.id)])
+      const { messages: _, ...summary } = next
+      if (embedded) embedded.onSaved(summary)
+      else remember(summary)
     })
   }
 
@@ -126,6 +136,6 @@ export function useWorkspace(token: string) {
     await api('profile/password/', 'POST', Object.fromEntries(data))
   }, t.invalid)
 
-  return { profile, chats, thread, team, t, error, busy, send, update, open, pin, remove, onAttempt, control, waiting,
+  return { profile, chats, thread, team, t, error, busy, send, update, open, pin, remove, onAttempt, control, waiting, remember,
     changePassword, clearError: () => setError(''), reset: () => setThread(undefined) }
 }

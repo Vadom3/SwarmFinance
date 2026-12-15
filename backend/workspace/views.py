@@ -7,7 +7,7 @@ from rest_framework import serializers
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 
-from research.models import Attempt
+from research.models import Attempt, ChartReport
 from research.search import MODES, resolve_mode
 from research.selection import resolve
 from research.views import AttemptSummary
@@ -45,7 +45,14 @@ class Question(serializers.ModelSerializer):
         from research.access import require_access
         require_access(validated_data["chat"].owner)
         mode = resolve_mode(validated_data["text"], validated_data.pop("search_mode"))
-        message = super().create({**validated_data, "asset_selection": resolve(validated_data["text"])})
+        report = validated_data["chat"].report
+        if report:
+            mode = "off"
+            validated_data["target"] = "movement"
+            selection = {"ids": [report.asset_id]}
+        else:
+            selection = resolve(validated_data["text"])
+        message = super().create({**validated_data, "asset_selection": selection})
         Attempt.objects.create(question=message, search_mode=mode)
         return message
 
@@ -55,9 +62,11 @@ class Question(serializers.ModelSerializer):
 
 
 class Summary(serializers.ModelSerializer):
+    report_id = serializers.IntegerField(read_only=True)
+
     class Meta:
         model = Chat
-        fields = ("id", "title", "pinned", "updated")
+        fields = ("id", "title", "pinned", "updated", "report_id")
         read_only_fields = ("title", "updated")
 
 
@@ -101,7 +110,14 @@ def chats(request):
     question = Question(data=request.data)
     question.is_valid(raise_exception=True)
     with transaction.atomic():
-        record = Chat.objects.create(owner=request.user, title=question.validated_data["text"][:60])
+        report = None
+        title = question.validated_data["text"]
+        if "report_id" in request.data:
+            pk = serializers.IntegerField(min_value=1, max_value=2**63 - 1).run_validation(request.data["report_id"])
+            report = get_object_or_404(ChartReport, pk=pk, status__in=["answered", "partial"],
+                                       asset__active=True, asset__listed=True)
+            title = f"{report.symbol} · #{report.pk} · {title}"
+        record = Chat.objects.create(owner=request.user, report=report, title=title[:60])
         question.save(chat=record)
     return Response(detail(record), status=201)
 
@@ -127,6 +143,8 @@ def chat(request, pk):
 @transaction.atomic
 def append_message(request, pk):
     record = get_object_or_404(Chat, pk=pk, owner=request.user)
+    if "report_id" in request.data:
+        return Response({"detail": "immutable_report"}, status=400)
     question = Question(data=request.data)
     question.is_valid(raise_exception=True)
     question.save(chat=record)

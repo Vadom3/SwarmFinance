@@ -1,17 +1,17 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Activity, ArrowRight, ExternalLink } from 'lucide-react'
 import type { Labels } from './models'
 import { useChart, type ChartData, type SavedReport } from './useChart'
-import { Catalysts, ReportDialog, ReportList, ReportProgress, SourceMark } from './ChartReports'
+import { Catalysts, EventPanel, ReportDialog, ReportList, ReportProgress, SourceMark } from './ChartReports'
 import { useAssets, reference, type Asset } from './useAssets'
 import { Button, Choices } from './ui/controls'
-import { Modal } from './ui/Modal'
 import { LinePlot } from './ui/LinePlot'
 import { MarketEvidence } from './MarketEvidence'
 import { MonitoringControls } from './MonitoringControls'
 import { useMonitoring } from './useMonitoring'
 
-type Props = { t: Labels; token: string; analyst: string; onDraft: (question: string) => void }
+type Props = { t: Labels; token: string; analyst: string; onDraft: (question: string) => void
+  conversation: (reportId: number) => ReactNode }
 const windows = [15, 60, 1440]
 const palette = ['#58e6b4', '#ffb85b', '#b598ff', '#69bbff', '#f991aa']
 const locale = () => document.documentElement.lang
@@ -57,7 +57,7 @@ export function Charts(props: Props) {
   </section>
 }
 
-function MarketWindow({ t, asset, color, minutes, token, analyst, onDraft, feed }: Props & {
+function MarketWindow({ t, asset, color, minutes, token, analyst, onDraft, feed, conversation }: Props & {
   asset: Asset; color: string; minutes: number; feed: ReturnType<typeof useMonitoring>['feed']
 }) {
   const { data, pending, analyze, error, reload } = useChart(asset, minutes, token)
@@ -120,11 +120,8 @@ function MarketWindow({ t, asset, color, minutes, token, analyst, onDraft, feed 
     </div>
     <ReportList reports={history} t={t} open={setSelected} />
     {selected?.evidence && <ReportDialog report={selected} t={t} source={data.source} symbol={asset.symbol}
-      dismiss={() => setSelected(undefined)} draft={() => onDraft(t.draftChart + ' ' + reference(asset)
-        + ' [report:' + selected.id + '] ' + new Date(selected.evidence!.start_ms).toISOString()
-        + ' → ' + new Date(selected.observed_ms).toISOString() + '?')} />}
-    {event && <Modal sheet title={t.bigMove} closeLabel={t.close} onDismiss={() => setEvent(undefined)}
-      heading={<strong>{asset.symbol} · {period} · CoinGecko</strong>}>
+      dismiss={() => setSelected(undefined)}>{conversation(selected.id)}</ReportDialog>}
+    {event && <EventPanel t={t} title={asset.symbol + ' · ' + period + ' · CoinGecko'} dismiss={() => setEvent(undefined)}>
       <h3>{t.bigMove} · {percent(event.summary.move.change_pct)}</h3>
       <p>{time(event.summary.move.from_ms)} → {time(event.summary.move.to_ms)}</p>
       {event.report?.evidence && event.report.observed_ms === event.summary.end_ms &&
@@ -136,6 +133,8 @@ function MarketWindow({ t, asset, color, minutes, token, analyst, onDraft, feed 
         onDraft(t.draftChart + ' ' + reference(asset) + ' (' + period + ' · ' + percent(event.summary.move.change_pct)
           + ' · ' + new Date(event.summary.move.from_ms).toISOString() + ' → ' + new Date(event.summary.move.to_ms).toISOString() + ')?')
       }>{t.askChart}<ArrowRight size={18}/></Button>
-    </Modal>}
+      {event.report?.id && event.report.observed_ms === event.summary.end_ms &&
+        ['answered', 'partial'].includes(event.report.status) && conversation(event.report.id)}
+    </EventPanel>}
   </>
 }

@@ -47,6 +47,8 @@ Live CoinGecko checks returned one-day charts and pool data for BONK and WIF and
 
 ## Wider MVP
 
+Step 9 is implemented locally. [Event tests](../backend/research/test_investigations.py) cover report access, isolation, follow-ups and deletion. The [mobile walkthrough](../frontend/tests/event-chat.spec.ts) checks grouped links, panel sizes, reopening and history with simulated responses. After building in `frontend`, run `npx playwright test -c playwright.offline.config.ts` with Edge installed. Apply `workspace.0003_event_conversations` before restarting the web app and worker.
+
 Step 8 is implemented locally. [Queue tests](../backend/research/test_attempts.py) exercise ownership, clarification, cancellation and repeated retries. [Context tests](../backend/research/test_replies.py) cover follow-ups. The [mobile browser test](../frontend/tests/chat-controls.spec.ts) uses simulated responses and a clipboard stub. For deployment, apply `research.0011_chat_controls`, reload Django and restart the worker with the matching build.
 
 | Step | Deliverable | Acceptance check | Requirements |

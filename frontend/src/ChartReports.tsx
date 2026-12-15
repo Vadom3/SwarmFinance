@@ -1,7 +1,8 @@
-import { ChartLine, ArrowRight, ChevronRight, ExternalLink, Globe } from 'lucide-react'
+import { Fragment, useState, type ReactNode } from 'react'
+import { ChartLine, ChevronRight, ExternalLink, Globe, Maximize, Minimize2, Expand } from 'lucide-react'
 import type { Labels } from './models'
 import type { ChartData, SavedReport } from './useChart'
-import { Button } from './ui/controls'
+import { Button, Choices } from './ui/controls'
 import { Modal } from './ui/Modal'
 import { ProgressRing } from './ui/ProgressRing'
 
@@ -46,16 +47,21 @@ export function ReportList({ reports, t, open }: {
   reports: SavedReport[]; t: Labels; open: (report: SavedReport) => void
 }) {
   if (!reports.length) return null
+  const sorted = [...reports].sort((a, b) => b.observed_ms - a.observed_ms)
+  const day = (r: SavedReport) => new Date(r.observed_ms).toLocaleDateString(document.documentElement.lang,
+    { year: 'numeric', month: 'long', day: 'numeric' })
   return <section className="reportList">
     <h3>{t.chartHistory}</h3>
-    {reports.map(r => <Button key={r.id} disabled={!r.evidence} onClick={() => open(r)}>
+    {sorted.map((r, i) => <Fragment key={r.id}>
+      {(!i || day(sorted[i - 1]) !== day(r)) && <h4>{day(r)}</h4>}
+      <Button disabled={!r.evidence || !['answered', 'partial'].includes(r.status)} onClick={() => open(r)}>
       <span className="reportIcon"><SourceMark report={r}/></span>
       <span>{r.event_id ? t.detected : t.ranges.split(',')[[15, 60, 1440].indexOf(r.minutes)]}
         <small>{date(r.observed_ms)}</small>{r.status === 'partial' && <small>{t.partialReport}</small>}</span>
       {r.evidence ? <b>{percent(r.evidence.change_pct)}</b> :
         <small>{r.status === 'failed' ? t.analysisError : r.status === 'running' ? t.analyzing : t.waiting}</small>}
       {r.evidence && <ChevronRight size={16}/>}
-    </Button>)}
+    </Button></Fragment>)}
   </section>
 }
 
@@ -99,13 +105,28 @@ export function Catalysts({ report, t }: Props) {
   </section>
 }
 
-export function ReportDialog({ report, t, symbol, source, dismiss, draft }: Props & {
-  symbol: string; source: string; dismiss: () => void; draft: () => void
+export function EventPanel({ t, title, dismiss, children }: {
+  t: Labels; title: string; dismiss: () => void; children: ReactNode
+}) {
+  const [size, setSize] = useState(0)
+  const labels = t.panelSizes.split(',')
+  return <Modal sheet className={'reportDialog panelSize' + size} title={title}
+    closeLabel={t.close} onDismiss={dismiss}>
+    <Choices className="panelSizes" options={[0, 1, 2]} selected={size} onSelect={setSize}
+      label={i => labels[i]} render={i => {
+        const Icon = [Minimize2, Expand, Maximize][i]
+        return <><Icon size={16}/><span>{labels[i]}</span></>
+      }}/>
+    {children}
+  </Modal>
+}
+
+export function ReportDialog({ report, t, symbol, source, dismiss, children }: Props & {
+  symbol: string; source: string; dismiss: () => void; children: ReactNode
 }) {
   const data = report.evidence
   if (!data) return null
-  return <Modal sheet className="reportDialog" title={symbol + ' · ' + (report.event_id ? t.detected : t.chartHistory)}
-    closeLabel={t.close} onDismiss={dismiss}>
+  return <EventPanel t={t} title={symbol + ' · ' + (report.event_id ? t.detected : t.chartHistory)} dismiss={dismiss}>
     <h2>{percent(data.change_pct)} · {t.ranges.split(',')[[15, 60, 1440].indexOf(report.minutes)]}</h2>
     <p>{date(data.start_ms)} → {date(report.observed_ms)}</p>
     <a target="_blank" rel="noreferrer" href={source}>CoinGecko · USD {data.open} → {data.last} <ExternalLink size={14}/></a>
@@ -116,6 +137,6 @@ export function ReportDialog({ report, t, symbol, source, dismiss, draft }: Prop
     </dl>}
     <Catalysts report={report} t={t}/>
     {!report.searched && !report.event_id && <p>{report.answer}</p>}
-    <Button variant="action" onClick={draft}>{t.askChart}<ArrowRight size={18}/></Button>
-  </Modal>
+    {children}
+  </EventPanel>
 }
