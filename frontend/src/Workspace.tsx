@@ -5,6 +5,7 @@ import { IconButton, SelectField } from './ui/controls'
 import { Alert, LoadingScreen } from './ui/Feedback'
 import { Navigation } from './Navigation'
 import { ProfileScreen } from './ProfileScreen'
+import { useSolanaWallet } from './useSolanaWallet'
 import { Charts } from './Charts'
 import { Conversation } from './chat/Conversation'
 import { Composer } from './chat/Composer'
@@ -19,6 +20,7 @@ type Overlay = 'history' | 'picker' | 'tokens' | { editing: Agent }
 
 export function Workspace({ username, token, logo, logout }: Props) {
   const workspace = useWorkspace(token)
+  const wallet = useSolanaWallet()
   const { profile, thread, chats, t, busy, error, team, update } = workspace
   const [tab, setTab] = useState<Tab>('chat')
   const [overlay, setOverlay] = useState<Overlay>()
@@ -84,7 +86,7 @@ export function Workspace({ username, token, logo, logout }: Props) {
       {tab === 'charts' && <Charts t={t} token={token} analyst={profile.names.movement ?? t.movement}
         conversation={id => <EventChat key={id} reportId={id} profile={profile} token={token} onSaved={workspace.remember}/>}
         onDraft={question => compose([draft, question].filter(Boolean).join('\n'))} />}
-      {tab === 'profile' && <ProfileScreen t={t} busy={busy} username={username} logout={logout} profile={profile}
+      {tab === 'profile' && <ProfileScreen wallet={wallet} t={t} busy={busy} username={username} logout={logout} profile={profile}
         update={update} chatCount={chats.length} changePassword={workspace.changePassword} />}
     </main>
     {overlay === 'picker' && <AgentPicker t={t} team={team} onPick={mention} onDismiss={dismiss} />}

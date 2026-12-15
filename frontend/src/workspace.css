@@ -93,6 +93,12 @@
 .agents p { margin-bottom: 14px; }
 .desk nav .robot { width: 26px; margin: 0; }
 .composer .mention { color: var(--mint); background: transparent; font-size: 22px; }
+.walletPanel { border: 1px solid var(--line); padding: 16px; border-radius: 16px; margin-block: 18px;
+  background: #0a1c30; overflow-wrap: anywhere; }
+.panel .walletPanel h2 { display: flex; align-items: center; gap: 8px; margin: 0; }
+.walletPanel code { display: block; user-select: all; color: var(--mint); font-size: 14px; }
+.walletPanel .ui-button { margin: 12px 8px 0 0; min-height: 44px; max-width: 100%; }
+.walletPanel [role=status] { margin-top: 12px; }
 .picker > button.ui-button { width: 100%; margin-top: 8px; text-align: left; justify-content: start; padding: 6px; }
 .picker small { display: block; color: var(--muted); }
 .tokens em { color: var(--mint); font-style: normal; }

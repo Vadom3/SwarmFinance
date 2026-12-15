@@ -128,6 +128,12 @@ The Django workspace app stores one profile per account and one owner per chat. 
 
 Use username and password authentication. Scope all conversation access to the signed-in account, including messages attached to shared chart reports. Keep wallet connections optional and independent of sign-in. Restrict Django Admin operations to authorized administrators.
 
+The [wallet hook](../frontend/src/useSolanaWallet.ts) discovers Wallet Standard providers advertising Solana chains and connect, disconnect and events support. It displays the first Solana address matching the Base58 encoding of its 32-byte public key. This checks consistency only. The address never grants account rights. React keeps the connection in memory across tabs within the app and clears it on a provider account change, removal, reload or sign-out. No wallet address is stored in Django or sent to agents.
+
+If no compatible MetaMask provider is registered, an explicit button click loads [MetaMask Connect Solana](https://docs.metamask.com/metamask-connect/solana/quickstart/javascript/) on demand. The [adapter](../frontend/src/metaMask.ts) uses the current site origin and Solana mainnet with analytics and automatic registration disabled. The SDK generates the pairing QR or mobile link. The app accepts only the expected MetaMask connection URI for a retry, removes its listener on completion and discards late results. Do not log or publish pairing links or QR images.
+
+Admin task lists expose metadata and error codes without private messages or model responses. The manual action delegates to the same chart queue and personal usage accounting as **Analyze now**. The worker rechecks provider access.
+
 Keep chat titles, pin state, and dates available for account-scoped history and search. Keep the initial title convention independent of search and display so later naming options can reuse them. Apply the account language to presentation and new answers. Use stable agent identities across translations and preserve source data when localizing a shared report.
 
 ### Usage accounting
@@ -149,4 +155,4 @@ SQLite serializes database writes. Concurrent agent work should keep external re
 - Framework and runtime versions, event contract, and SSE reconnect behavior.
 - AI model provider, search provider, and access to X posts.
 - CoinGecko endpoints, Solana metrics, and data freshness targets.
-- Solana wallet connection method and supported browser paths, deployment topology, and future usage limits.
+- Physical device and browser compatibility, deployment topology and future usage limits.

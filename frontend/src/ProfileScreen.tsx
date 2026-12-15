@@ -3,6 +3,8 @@ import { LogOut, UserRound } from 'lucide-react'
 import { Button, Choices, Field, SelectField } from './ui/controls'
 import { Robot } from './ui/identity'
 import { UsagePanel } from './UsagePanel'
+import { WalletPanel } from './WalletPanel'
+import type { useSolanaWallet } from './useSolanaWallet'
 import { agents, type Profile, type Labels } from './models'
 
 type PasswordProps = { t: Labels; busy: boolean; changePassword: (data: FormData) => Promise<boolean> }
@@ -25,6 +27,7 @@ export function PasswordForm({ t, busy, changePassword }: PasswordProps) {
 }
 
 type Props = PasswordProps & {
+  wallet: ReturnType<typeof useSolanaWallet>
   username: string
   chatCount: number
   profile: Profile
@@ -32,10 +35,11 @@ type Props = PasswordProps & {
   logout: () => void
 }
 
-export function ProfileScreen({ username, chatCount, profile, update, logout, t, busy, changePassword }: Props) {
+export function ProfileScreen({ wallet, username, chatCount, profile, update, logout, t, busy, changePassword }: Props) {
   return <section className="panel">
     <div className="row"><h1>{username}</h1><Button disabled={busy} onClick={logout}><LogOut size={18} />{t.logout}</Button></div>
     <p>{t.count} · {chatCount}</p>
+    <WalletPanel wallet={wallet} t={t} />
     <UsagePanel t={t} />
     <h2>{t.avatar}</h2>
     <Choices className="avatars" options={[0, ...agents.map((_, i) => i + 1)]} selected={profile.avatar}

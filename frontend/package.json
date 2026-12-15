@@ -8,6 +8,11 @@
     "build": "tsc --noEmit && vite build"
   },
   "dependencies": {
+    "@metamask/connect-solana": "^2.1.1",
+    "@scure/base": "^2.5.1",
+    "@wallet-standard/app": "^1.1.1",
+    "@wallet-standard/base": "^1.1.1",
+    "@wallet-standard/features": "^1.1.1",
     "lucide-react": "^1.91.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
