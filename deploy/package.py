@@ -8,7 +8,8 @@ if not (dist / "index.html").is_file() or not list((dist / "assets").glob("*.js"
     raise SystemExit("Build frontend first")
 files = [root / "backend/manage.py", root / "backend/requirements.txt", root / "deploy/host.py",
          root / "deploy/check_worker.py", root / "docs/deployment.md", root / "docs/release-checks.md",
-         dist / "index.html"]
+         dist / "index.html", dist / "demo.html", dist / "assets/swarmfinance-demo.mp4",
+         dist / "assets/swarmfinance-en.vtt"]
 for app in ("accounts", "config", "research", "workspace"):
     for path in (root / "backend" / app).rglob("*"):
         if path.suffix in {".py", ".html"} and not path.name.startswith("test"):

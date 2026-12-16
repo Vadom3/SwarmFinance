@@ -13,9 +13,9 @@ from research.monitoring import monitoring
 
 @never_cache
 @require_safe
-def homepage(request):
+def homepage(request, filename="index.html"):
     try:
-        page = (settings.FRONTEND_DIST / "index.html").open("rb")
+        page = (settings.FRONTEND_DIST / filename).open("rb")
     except FileNotFoundError:
         return HttpResponse("Frontend build unavailable", status=503, content_type="text/plain")
     return FileResponse(page, content_type="text/html; charset=utf-8")
@@ -23,6 +23,7 @@ def homepage(request):
 
 urlpatterns = [
     path("", homepage),
+    path("demo/", homepage, {"filename": "demo.html"}),
     path("admin/", admin.site.urls),
     path("api/assets/", assets),
     path("api/monitoring/", monitoring),

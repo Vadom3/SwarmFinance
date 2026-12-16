@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SwarmFinance · Product demo</title>
+  <style>
+    * { box-sizing: border-box }
+    body { margin: 0; background: radial-gradient(ellipse at top, #113043, #071526 70%); color: #f5fbff; font: 1rem/1.5 system-ui, sans-serif }
+    main { width: min(94%, 1200px, 144svh); min-height: 100svh; margin: auto; display: flex; flex-direction: column; justify-content: center; gap: 1rem; padding: 1.25rem 0 }
+    header, footer { display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap }
+    h1 { font-size: clamp(1.25rem, 3vw, 2rem); margin: 0; letter-spacing: -.04em }
+    a, span { color: #60e7ba }
+    header a { background: #60e7ba; color: #071526; font-weight: 650; text-decoration: none; padding: .65rem 1rem; border-radius: .75rem }
+    video { display: block; width: 100%; aspect-ratio: 16/9; border-radius: 1rem; background: black; box-shadow: 0 12px 40px #0004 }
+    footer { color: #b7cde0; font-size: .95rem }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Swarm<span>Finance</span></h1>
+      <a href="/">Try SwarmFinance →</a>
+    </header>
+    <video controls playsinline preload="metadata" poster="/assets/swarmfinance-poster.png" aria-label="SwarmFinance product demo">
+      <source src="/assets/swarmfinance-demo.mp4" type="video/mp4">
+      <track kind="captions" label="English" srclang="en" src="/assets/swarmfinance-en.vtt">
+      <a href="/assets/swarmfinance-demo.mp4">Watch the MP4</a>
+    </video>
+    <footer>
+      Three minutes of Solana research with AI agents and sample charts.
+      <a href="https://x.com/pterod4ctyl">Vadim on X ↗</a>
+    </footer>
+  </main>
+</body>
+</html>

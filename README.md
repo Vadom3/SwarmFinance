@@ -1,5 +1,7 @@
 # SwarmFinance
 
+[Watch the three-minute product demo](https://kingofpterodactyls.pythonanywhere.com/demo/) with optional English captions.
+
 SwarmFinance is a multi-agent AI research platform for the CoinGecko and Superteam Long Tail Hackathon. One responsive website lets users research and compare Solana tokens and memecoins in chat, then explore news and price movements on Charts.
 
 Sign in to try the hosted hackathon agents without providing API keys. Each account can start up to 25 funded runs per rolling day, subject to the [shared demo budget](docs/deployment.md#hosted-research-access). Saved results remain available when a limit is reached.

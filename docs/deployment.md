@@ -1,5 +1,7 @@
 # SwarmFinance demo deployment
 
+The public [video page](https://kingofpterodactyls.pythonanywhere.com/demo/) requires no sign-in. Vite copies the player and media from `frontend/public`. Keep the MP4, poster and English WebVTT track under the existing `/assets/` mapping. After deployment, verify playback, captions and seeking in a signed-out browser.
+
 Use a dedicated PythonAnywhere web app. The hackathon demo lets signed-in users try the agents with server credentials. Keep automatic investigations disabled with a zero daily limit. Never copy a local database or put secrets in the release.
 
 ## Hosted research access
