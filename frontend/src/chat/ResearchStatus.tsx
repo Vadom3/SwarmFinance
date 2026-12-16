@@ -63,6 +63,7 @@ function Answer({ author, result, t, children }: { author: string; result: Agent
 }
 
 function failure(code: string | undefined, mode: Attempt['search_mode'], t: Labels) {
+  if (code === 'budget') return t.budgetLimit
   if (code === 'no_candidates') return t.noCandidates
   const xError = (['x_query', 'x_auth', 'x_credits', 'x_rate', 'x_empty', 'x_failed'] as const)
     .find(key => key === code)

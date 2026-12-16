@@ -1,0 +1,45 @@
+.flow-caption { position:absolute; top:240px; left:92px; width:448px }
+.intro-scene .flow-caption h1 { font-size:120px; letter-spacing:-5px; margin:42px 0; line-height:1 }
+.flow-caption p { font-size:41px; line-height:1.28; color:#ccdeef }
+.flow {
+  position:absolute; inset:0; text-align:center; font-size:42px; font-weight:650;
+  letter-spacing:-1px; line-height:1.22;
+  background:radial-gradient(ellipse at 50% 42%, #10364b, transparent 70%),
+    radial-gradient(#28425c 1px, transparent 1.5px) 0 0 / 28px 28px, #071629;
+}
+.flow-wire { position:absolute; inset:0; width:100%; height:100%; filter:drop-shadow(0 0 7px #40ffc344) }
+.flow-label { position:absolute; top:33px; width:100%; font-size:31px; letter-spacing:4px; text-transform:uppercase; color:#a3c6de }
+.flow-tokens, .flow-pair { position:absolute; display:flex; justify-content:space-between }
+.flow-tokens { top:105px; left:67px; right:67px }
+.flow-tokens div, .flow-pair section, .flow-api, .flow-question, .flow-result, .flow-monitor {
+  display:flex; align-items:center; justify-content:center;
+  border:2px solid #335875; background:linear-gradient(120deg,#132f46,#0d2038);
+  border-radius:32px; box-shadow:0 12px 38px #0003;
+}
+.flow-tokens div { flex-direction:column; width:354px; height:142px; color:#afcada; font-size:29px }
+.flow-tokens strong { font-size:53px; color:#6ee6cc }
+.flow-tokens div:nth-child(2) strong { color:#ffc576 }
+.flow-tokens div:last-child strong { color:#c8afff }
+.flow-api, .flow-question, .flow-result, .flow-monitor {
+  position:absolute; left:310px; top:355px; width:640px; height:125px; gap:26px;
+  color:#90fbd8; border-color:#40c69e; background:linear-gradient(115deg,#124541,#0c293a);
+  font-size:54px; box-shadow:0 0 60px #28ffc619;
+}
+.flow-pair { left:70px; right:70px }
+.data-pair { top:600px }
+.flow-pair section { flex-direction:column; width:540px; height:266px; gap:10px }
+.data-pair svg { color:var(--mint); width:44px; height:44px }
+.flow span:not(.robot), .flow small { display:flex; gap:12px; align-items:center; font-weight:450; color:#c7deee; font-size:34px }
+.flow code { color:#7deccb; font:25px/1.2 Consolas, monospace; letter-spacing:0 }
+.flow-question { top:30px; height:88px; font-size:39px }
+.agent-pair { top:210px }
+.agent-pair section { height:325px }
+.agent-pair span:not(.robot) { color:var(--mint) }
+.agent-pair svg { width:32px; height:32px }
+.flow .robot { display:block; width:126px; height:126px; background:url('../src/robots.png') no-repeat; background-size:200% 200%; border-radius:50% }
+.flow-result, .flow-monitor { left:170px; width:920px; top:642px; height:192px; text-align:left; font-size:47px }
+.flow-monitor { color:#ffd27f; border-color:#ebba66; background:linear-gradient(120deg,#352f30,#122036) }
+.flow-monitor span, .flow-result span { margin-top:10px }
+.flow-evidence { top:630px }
+.flow-evidence section { height:145px; font-size:34px; color:#b6f6e1; gap:14px }
+.flow-evidence svg { color:var(--mint); width:40px; height:40px }

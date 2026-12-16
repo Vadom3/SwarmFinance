@@ -1,11 +1,20 @@
-"""Restrict provider-backed work on the hosted demo to one existing account."""
+"""Eligibility for server-funded research across the API and worker."""
 from django.conf import settings
 from rest_framework.exceptions import PermissionDenied
 
 
+def owner_restriction():
+    """None allows all active accounts. A missing production owner defaults to zero."""
+    if getattr(settings, "RESEARCH_ACCESS", None) == "members":
+        return None
+    return getattr(settings, "RESEARCH_OWNER_ID", None)
+
+
 def allowed(user):
-    owner = getattr(settings, "RESEARCH_OWNER_ID", None)
-    return owner is None or bool(owner and user and user.is_active and user.pk == owner)
+    if not user or not user.is_authenticated or not user.is_active or not user.pk:
+        return False
+    owner = owner_restriction()
+    return owner is None or user.pk == owner
 
 
 def require_access(user):

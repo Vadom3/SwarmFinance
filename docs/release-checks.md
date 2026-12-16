@@ -2,6 +2,12 @@
 
 ## PythonAnywhere smoke test · 2026-12-15
 
+The [member release](deployment.md#hosted-research-access) applied `research.0012_research_spend` after a verified SQLite backup. Two temporary, non-staff accounts tested chat, chart requests, private history and budget settlement with simulated provider responses. The transaction rolled back. The public homepage returned 200, the main `index-Dxbs7K2O.js` and wallet bundles matched local hashes, and anonymous chat access returned 403. Paid automation stayed off.
+
+The existing Always-on task reached Running and processed a queued clarification without contacting a provider. A paid generation with the new limits has not been tested.
+
+Offline checks cover the 25-run rolling window, outstanding reservations, missing costs, account deletion and the cumulative stop. Mobile tests verify limit messages in Chat and Charts in all three languages. The release rehearsal registers an account and verifies that a zero budget stops the worker before a paid call.
+
 Stage 10.1 (`b0de27a`) passed the hosted smoke test. After an on-host SQLite backup and code snapshot, both migrations applied and all 76 release files matched the archive. The Always-on worker answered a queued clarification without provider calls. Personal monitoring and paid automatic investigations were off.
 
 The signed-in site displayed SOL, BONK and WIF charts, chat history, the event panel, usage and the MetaMask button. Paid generation, web search and physical wallet pairing remain unverified. Local browser tests block external wallet connections.

@@ -19,7 +19,8 @@ def verify(release, state):
     state.mkdir()
     host = "demo.example.org"
     (state / ".env").write_text(
-        f"DJANGO_ALLOWED_HOSTS={host}\nDJANGO_SECRET_KEY={secrets.token_hex(48)}\n", encoding="utf-8")
+        f"DJANGO_ALLOWED_HOSTS={host}\nDJANGO_SECRET_KEY={secrets.token_hex(48)}\n"
+        "RESEARCH_ACCESS=members\nRESEARCH_DAILY_CENTS=0\n", encoding="utf-8")
     sys.path.insert(0, str(release))
     from deploy.host import application
     from django.conf import settings
@@ -57,7 +58,14 @@ def verify(release, state):
     assert created.status_code == 201 and created.cookies["sessionid"]["secure"]
     assert client.get("/api/monitoring/", secure=True).json()["ai_limit"] == 0
     assert not get_user_model().objects.get().is_staff
+    assert Client(HTTP_HOST=host).get("/api/chats/", secure=True).status_code == 403
+    question = client.post("/api/chats/", {"text": "hello"}, secure=True,
+                           content_type="application/json", HTTP_ORIGIN=f"https://{host}",
+                           HTTP_X_CSRFTOKEN=client.cookies["csrftoken"].value)
+    assert question.status_code == 201
     manage("research_worker", "--once")
+    from research.models import Attempt, ResearchSpend
+    assert Attempt.objects.get().error_code == "budget" and not ResearchSpend.objects.exists()
     manage("monitor_prices", "--once")
     manage("backup")
     connections.close_all()

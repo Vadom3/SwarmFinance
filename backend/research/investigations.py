@@ -156,6 +156,8 @@ def search_result(result, end, language=None):
 def present(report, language):
     result = {"id": report.pk, "event_id": report.event_id, "status": report.status,
               "observed_ms": report.observed_ms, "minutes": report.minutes}
+    if report.status == "failed" and report.evidence.get("error_code") == "budget":
+        result["error_code"] = "budget"
     if report.status in ("answered", "partial"):
         result.update(answer=market_summary(report) if report.status == "partial" else report.answer, evidence=report.evidence.copy(),
                       searched=bool(report.event_id or report.evidence.get("news_cutoff_ms")), findings=[

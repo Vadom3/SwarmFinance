@@ -10,4 +10,4 @@ Write project documentation in English. Keep it concise, easy to scan, and curre
 
 ## Git and GitHub
 
-Use the [GitHub workflow](docs/documentation-guide.md#git-and-github-workflow) for commits and pushes. The project repository is `Vadom3/Long-Tail-AI`. Use `Vadom3` as the commit author name and a commit email associated with that GitHub account.
+Use the [GitHub workflow](docs/documentation-guide.md#git-and-github-workflow) for commits and pushes. The project repository is `Vadom3/SwarmFinance`. Use `Vadom3` as the commit author name and a commit email associated with that GitHub account.

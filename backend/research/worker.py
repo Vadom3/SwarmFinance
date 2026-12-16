@@ -9,7 +9,7 @@ from .access import allowed
 from .models import Attempt
 from .replies import answer, load_context, reply
 from .transport import ProviderError
-from .usage import measure, record
+from .usage import measure, record, reserve
 from .selection import clarification
 
 
@@ -92,6 +92,8 @@ def process_job(job, active):
         result = prepare_plan(job.question)
         if not active.filter(pk=job.pk).exists():
             return job.pk
+        if not reserve(team=result["synthesis"], search=job.search_mode != "off"):
+            raise ProviderError("budget")
         if result["synthesis"]:
             run_team(job, result, active.filter(pk=job.pk))
         else:

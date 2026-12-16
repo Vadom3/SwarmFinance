@@ -1,7 +1,45 @@
 import { expect, test } from '@playwright/test'
 import { resolve } from 'node:path'
+import { copy } from '../src/copy'
 
 test.use({ channel: 'msedge', viewport: { width: 360, height: 800 } })
+
+for (const language of ['en', 'uk', 'pl'] as const) test('demo limits in chat and charts ' + language, async ({ page }) => {
+  const t = copy[language]
+  const chat = { id: 1, title: 'Analyze SOL', updated: new Date().toISOString(), pinned: false }
+  const attempt = { id: 1, status: 'failed', error_code: 'budget' }
+  const end = Date.UTC(2026, 11, 14, 12)
+  const report = { ...attempt, event_id: null, minutes: 1440, observed_ms: end }
+  const summary = { start_ms: end - 86400000, end_ms: end, minutes: 1440, symbol: 'SOL',
+    low: 100, high: 104, open: 100, last: 104, change_pct: 4, market_cap: null, volume_24h: null,
+    move: { from_ms: end - 600000, to_ms: end, change_pct: 4 } }
+  const data: Record<string, unknown> = {
+    '/api/auth/session/': { username: 'demo', csrfToken: 'test' },
+    '/api/profile/': { names: {}, language, avatar: 0 },
+    '/api/chats/': [chat],
+    '/api/chats/1/': { ...chat, messages: [{ id: 1, target: 'coordinator', text: chat.title, attempt }] },
+    '/api/assets/': [{ name: 'Solana', coin_id: 'solana', symbol: 'SOL', listed: true }],
+    '/api/monitoring/': { active: false, available: true, threshold_pct: 3, ai_limit: 0 },
+    '/api/charts/by-id/solana/1440/': { history: [report], report, summary, source: 'https://example.org',
+      points: [[summary.start_ms, 100], [end - 600000, 101], [end, 104]] },
+  }
+  await page.route('**/*', route => {
+    const path = new URL(route.request().url()).pathname
+    if (path === '/' || path.startsWith('/assets/')) {
+      return route.fulfill({ path: resolve('dist', path === '/' ? 'index.html' : path.slice(1)) })
+    }
+    return route.fulfill({ json: data[path] ?? {} })
+  })
+  await page.goto('https://demo.invalid/')
+  const click = (name: string) => page.getByRole('button', { name, exact: true }).click()
+  await click(t.history)
+  await click(chat.title)
+  await expect(page.getByRole('log')).toContainText(t.budgetLimit)
+  await click(t.charts)
+  await expect(page.locator('.reportProgress')).toContainText(t.budgetLimit)
+  await expect(page.locator('.reportList')).toContainText(t.budgetLimit)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360)
+})
 
 test('clarify, stop, retry and copy on a phone', async ({ page }) => {
   const chat = { id: 1, title: 'Which asset?', updated: new Date().toISOString(), pinned: false }

@@ -403,6 +403,7 @@ components:
         event_id: { type: [integer, 'null'], description: Null for manual reports }
         minutes: { type: integer }
         observed_ms: { type: integer }
+        error_code: { type: string, enum: [budget], description: The demo could not fund this report. }
         status: { type: string, enum: [queued, running, answered, partial, failed] }
         answer: { type: string }
         searched: { type: boolean, description: Whether this completed report includes a web search }
@@ -698,7 +699,7 @@ components:
                 usd_market_cap: { type: number }
                 usd_24h_vol: { type: number }
                 usd_24h_change: { type: number }
-        error_code: { type: string, enum: ['', planning_failed, worker_timeout, provider, auth, model, quota, no_candidates, no_sources, search_failed, x_auth, x_query, x_credits, x_rate, x_failed, x_empty] }
+        error_code: { type: string, enum: ['', access, budget, planning_failed, worker_timeout, provider, auth, model, quota, no_candidates, no_sources, search_failed, x_auth, x_query, x_credits, x_rate, x_failed, x_empty] }
         created: { type: string, format: date-time }
         started: { type: [string, 'null'], format: date-time }
         finished: { type: [string, 'null'], format: date-time }

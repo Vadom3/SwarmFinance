@@ -22,7 +22,7 @@ Every change includes a documentation review and a written update. Complete both
 
 ## Git and GitHub workflow
 
-1. Use [Vadom3/Long-Tail-AI](https://github.com/Vadom3/Long-Tail-AI) as the project repository. Before the first commit in a checkout, verify that `origin` points to this repository and check its default branch and branch rules.
+1. Use [Vadom3/SwarmFinance](https://github.com/Vadom3/SwarmFinance) as the project repository. Before the first commit in a checkout, verify that `origin` points to this repository and check its default branch and branch rules.
 2. Set the repository-local Git user name to `Vadom3`. Use a verified commit email associated with that account or its exact GitHub-provided `noreply` address. Check the effective author and committer identity before committing. Push using an authenticated GitHub session for `Vadom3` with write access. See [GitHub's commit email guide](https://docs.github.com/en/account-and-profile/how-tos/email-preferences/setting-your-commit-email-address).
 3. Keep each commit focused. Review the staged diff, include the related documentation updates in the same commit, and write a short English subject that describes the change. Keep credentials, private data, and local generated files out of commits.
 4. Push to the intended branch after reviewing the diff and running the relevant checks. Follow the repository's branch rules and use a pull request when required. If a normal push is rejected, inspect the branch and remote history before retrying.

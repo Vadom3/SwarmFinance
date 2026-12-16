@@ -12,9 +12,22 @@ from django.views.decorators.cache import never_cache
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 
+from . import budget
 from .models import UsageEvent
 
 _current = ContextVar("usage_events", default=None)
+_funding = ContextVar("research_budget", default=None)
+
+
+def reserve(*, team=False, search=True):
+    return not budget.enabled() or _funding.get().reserve(team, search)
+
+
+def funded_body(body):
+    if not budget.enabled():
+        return body
+    funding = _funding.get()
+    return funding.prepare(body) if funding else None
 
 
 @contextmanager
@@ -22,10 +35,13 @@ def measure(owner_id, area, job=None):
     # Threads share a queue. Only the calling thread writes to SQLite.
     events = SimpleQueue()
     token = _current.set(events)
+    funding = budget.Budget(owner_id) if budget.enabled() else None
+    previous = _funding.set(funding)
     try:
         yield
     finally:
         _current.reset(token)
+        _funding.reset(previous)
         batch = []
         while not events.empty():
             event = events.get()
@@ -33,6 +49,8 @@ def measure(owner_id, area, job=None):
             batch.append(event)
         if batch:
             UsageEvent.objects.bulk_create(batch)
+        if funding:
+            funding.settle(batch)
 
 
 def record(kind, **fields):
@@ -57,10 +75,10 @@ def provider_call(host, body, payload):
                    if isinstance(item, dict) and item.get("type") == "web_search_call")
     cost = None
     if (all(type(v) is int and v >= 0 for v in (incoming, outgoing, cached)) and cached <= incoming):
-        if (model in ("gpt-4o-mini", "gpt-4o-mini-2024-07-18")
+        if (model in budget.MODELS
                 and result.get("service_tier") in (None, "default", "standard")):
             # Standard rates in billionths of a dollar. Each web call adds an 8k content block.
-            cost = (incoming - cached) * 150 + cached * 75 + outgoing * 600 + searches * 11_200_000
+            cost = (incoming - cached) * 150 + cached * 75 + outgoing * 600 + searches * budget.SEARCH
     else:
         incoming = outgoing = cached = 0
     record("openai", model=model, input_tokens=incoming, output_tokens=outgoing,

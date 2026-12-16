@@ -4,13 +4,16 @@ from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
+from django.test import override_settings
 from django.utils import timezone
 from rest_framework.test import APITestCase
 
 from .charts import MINUTE, run_chart
-from .models import ChartReport, MonitoringPolicy, PriceSubscription, UsageEvent
+from .budget import CALL, CENT, SEARCH
+from .models import Attempt, ChartReport, MonitoringPolicy, PriceSubscription, ResearchSpend, UsageEvent
 from .providers import ProviderConfig
-from .transport import ProviderError
+from .transport import ProviderError, request_json
+from .usage import measure, reserve
 from .worker import run_once
 
 
@@ -24,7 +27,7 @@ def response(search=False):
                       "output_tokens": 100}}
 
 
-class UsageTests(APITestCase):
+class MeteredCase(APITestCase):
     path = "/api/profile/usage/"
 
     def setUp(self):
@@ -50,6 +53,81 @@ class UsageTests(APITestCase):
     def stats(self, area):
         return self.client.get(self.path).json()["areas"][area]
 
+
+@override_settings(RESEARCH_ACCESS="members", RESEARCH_MEMBER_RUNS=1,
+                   RESEARCH_DAILY_CENTS=75, RESEARCH_TOTAL_CENTS=525)
+class BudgetTests(MeteredCase):
+    @override_settings(RESEARCH_MEMBER_RUNS=25)
+    def test_member_window_rolls_without_resetting_total(self):
+        charges = ResearchSpend.objects
+        charges.bulk_create([ResearchSpend(owner=self.owner, amount_nano_usd=195000) for _ in range(25)])
+        with measure(self.owner.pk, "chat"):
+            self.assertFalse(reserve())
+        first = charges.order_by("pk").first()
+        charges.filter(pk=first.pk).update(started=timezone.now() - timedelta(hours=24, seconds=1))
+        with measure(self.owner.pk, "chat"):
+            self.assertTrue(reserve())
+            self.assertEqual(charges.count(), 26)
+        self.assertEqual(charges.count(), 25)
+        self.http.assert_not_called()
+
+    def test_team_and_chart_share_one_limit_but_other_members_can_run(self):
+        self.client.post("/api/chats/", {"text": "Analyze SOL"}, format="json")
+        run_once()
+        self.assertEqual(Attempt.objects.get().status, "answered")
+        calls = [json.loads(c.args[3]) for c in self.http.call_args_list if c.args[0] == "api.openai.com"]
+        self.assertEqual([p["max_output_tokens"] for p in calls], [1200] * 3)
+        self.assertEqual([p.get("max_tool_calls") for p in calls if "tools" in p], [1])
+        self.assertEqual(ResearchSpend.objects.get().amount_nano_usd, 3 * 195000 + SEARCH)
+        path = "/api/charts/BONK/15/"
+        self.client.post(path)
+        self.http.reset_mock()
+        run_chart()
+        self.http.assert_not_called()
+        self.assertEqual(self.client.get(path).json()["report"]["error_code"], "budget")
+        self.client.force_login(self.other)
+        self.client.post(path)
+        run_chart()
+        self.assertEqual(ResearchSpend.objects.get(owner=self.other).amount_nano_usd, 195000 + SEARCH)
+        self.client.post(path)
+        self.assertIsNone(run_chart())
+        self.assertEqual(ResearchSpend.objects.count(), 2)
+
+    def test_expiry_and_total_survive_account_deletion(self):
+        ResearchSpend.objects.create(owner=self.other, amount_nano_usd=74 * CENT)
+        self.other.delete()
+        self.client.post("/api/chats/", {"text": "hello"}, format="json")
+        run_once()
+        self.assertEqual(Attempt.objects.get().error_code, "budget")
+        self.http.assert_not_called()
+        self.assertEqual(ResearchSpend.objects.count(), 1)
+        ResearchSpend.objects.update(started=timezone.now() - timedelta(hours=25))
+        with measure(self.owner.pk, "chat"):
+            self.assertTrue(reserve())
+        ResearchSpend.objects.update(amount_nano_usd=524 * CENT)
+        with measure(self.owner.pk, "chat"):
+            self.assertFalse(reserve())
+
+    def test_uncertain_cost_and_inflight_reservations(self):
+        self.http.side_effect = ProviderError("provider")
+        body = json.dumps({"model": "gpt-4o-mini", "tools": [{"type": "web_search"}]})
+        def send():
+            return request_json("api.openai.com", "/v1/responses", {}, body)
+        with self.assertRaisesRegex(ProviderError, "budget"):
+            send()
+        with measure(self.owner.pk, "charts"):
+            self.assertTrue(reserve())
+            with self.settings(RESEARCH_DAILY_CENTS=6), measure(self.other.pk, "chat"):
+                self.assertFalse(reserve())
+            with self.assertRaisesRegex(ProviderError, "provider"):
+                send()
+            with self.assertRaisesRegex(ProviderError, "budget"):
+                send()
+        self.http.assert_called_once()
+        self.assertEqual(ResearchSpend.objects.get().amount_nano_usd, CALL + SEARCH)
+
+
+class UsageTests(MeteredCase):
     def test_team_metering_and_private_history(self):
         chat = self.client.post("/api/chats/", {"text": "Analyze SOL"}, format="json").json()
         run_once()

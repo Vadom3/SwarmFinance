@@ -5,6 +5,15 @@ from django.core.validators import MinValueValidator
 from django.db import models
 from django.utils import timezone
 
+from .access import owner_restriction
+
+
+class ResearchSpend(models.Model):
+    """One reservation per funded run, retained across user and chat deletion."""
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL)
+    started = models.DateTimeField(default=timezone.now, db_index=True)
+    amount_nano_usd = models.PositiveBigIntegerField()
+
 
 class UsageEvent(models.Model):
     """Append-only measurements. No message content, request headers or URLs."""
@@ -53,7 +62,7 @@ class PriceSubscription(models.Model):
     @classmethod
     def has_viewers(cls):
         viewers = cls.objects.filter(user__is_active=True)
-        owner = getattr(settings, "RESEARCH_OWNER_ID", None)
+        owner = owner_restriction()
         if owner is not None:
             return bool(owner) and viewers.filter(user_id=owner).exists()
         return viewers.exists()

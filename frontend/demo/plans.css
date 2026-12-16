@@ -1,0 +1,22 @@
+.plan-board {
+  position:absolute; inset:0; padding:70px 58px;
+  background:radial-gradient(ellipse at 75% 30%, #133951, transparent 70%), #071629;
+}
+.plan-label {
+  color:#bcd3e2; text-transform:uppercase; font-weight:600; font-size:32px;
+  letter-spacing:5px; text-align:center; margin-bottom:46px;
+}
+.plan-grid { display:grid; grid-template-columns:1fr 1fr; gap:36px }
+.plan-grid section {
+  --accent:#8acbff;
+  border:3px solid #335875; border-radius:42px; padding:48px 40px;
+  background:linear-gradient(145deg,#15354d,#0c1d32);
+}
+.plan-grid section:last-child { --accent:var(--mint); background:linear-gradient(145deg,#11453f,#0c1d32) }
+.plan-grid section[data-active=true] { border-color:var(--accent); box-shadow:0 0 52px #55d9e124 }
+.plan-grid svg { color:var(--accent); flex-shrink:0 }
+.plan-grid h2 { font-size:96px; letter-spacing:-5px; line-height:1; margin:24px 0 15px }
+.plan-grid p { font-size:38px; color:var(--accent) }
+.plan-grid ul { padding:24px 0 0; margin:38px 0 0; border-top:2px solid #ffffff26 }
+.plan-grid li { display:flex; align-items:center; gap:14px; font-size:35px; letter-spacing:-.7px; padding:14px 0 }
+.plan-caption p { max-width:415px }

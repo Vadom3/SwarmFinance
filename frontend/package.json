@@ -3,6 +3,9 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "demo": "vite --config demo/vite.config.ts",
+    "build:demo": "tsc -p demo/tsconfig.json --noEmit && vite build --config demo/vite.config.ts",
+    "test:demo": "playwright test --config demo/playwright.config.ts",
     "test:ui": "node --test tests/ui-modules.test.mjs tests/wallet-approval.test.mjs",
     "dev": "vite",
     "build": "tsc --noEmit && vite build"

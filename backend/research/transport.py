@@ -2,7 +2,7 @@
 import json
 from http.client import HTTPException, HTTPSConnection
 
-from .usage import provider_call
+from .usage import funded_body, provider_call
 
 
 class ProviderError(Exception):
@@ -10,6 +10,10 @@ class ProviderError(Exception):
 
 
 def request_json(host, path, headers, body=None):
+    if host == "api.openai.com":
+        body = funded_body(body)
+        if body is None:
+            raise ProviderError("budget")
     try:
         payload = _send(host, path, headers, body)
     except ProviderError:

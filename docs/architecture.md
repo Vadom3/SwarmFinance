@@ -13,7 +13,7 @@ This planning-stage description is for contributors designing the MVP and review
 
 ## System context and responsibilities
 
-One responsive website provides shared chat and chart event windows. CoinGecko supplies both market data and Solana on-chain evidence. Keep network-specific asset identification and data access separate from agent coordination so new networks can be added later. Keep the research workflow reusable for the planned Warm Control integration.
+One responsive website provides shared chat and chart event windows. CoinGecko supplies both market data and Solana on-chain evidence. Keep network-specific asset identification and data access separate from agent coordination so new networks can be added later. Keep the research workflow reusable for the planned Swarm Control integration.
 
 | Layer | Selected technology | MVP responsibility |
 | --- | --- | --- |
@@ -144,7 +144,9 @@ Keep chat titles, pin state, and dates available for account-scoped history and 
 
 The [usage recorder](../backend/research/usage.py) collects provider results in the current request or job. Specialist threads inherit the same queue. The parent writes a batch to SQLite when work finishes. A hard process exit before that write can lose measurements. The ledger contains counts, model, job reference, account, area and time without prompts, secrets or response bodies. Removing a chat retains its measurements. Removing an account clears its attribution.
 
-Profile filters events by authenticated owner and UTC period. Chat counts one completed attempt per delivered answer. Chart reads include price calls and cache hits. Only the account requesting a new manual report or retry receives the associated AI cost. Monitoring events have no account. A disabled monitoring policy prevents new automatic worker claims. It does not interrupt an in-flight call or impose a manual spending cap.
+Profile filters events by authenticated owner and UTC period. Chat counts one completed attempt per delivered answer. Chart reads include price calls and cache hits. Only the account requesting a new manual report or retry receives the associated AI cost. Monitoring events have no account. Disabling automatic investigations prevents new automatic claims.
+
+In [hosted member mode](deployment.md#hosted-research-access), the [budget ledger](../backend/research/budget.py) reserves one GPT-4o mini call per direct request or chart report and three per team, with at most one web search per run. It allows up to 1,200 output tokens per call and budgets for the entire 128k input window. A SQLite transaction counts outstanding reservations before any specialist starts. A worker interruption or missing usage keeps the full reservation. Otherwise reported usage replaces it. Local clarifications and reused results consume no runs. Account deletion preserves shared spend. A rejected job reports `budget` without calling OpenAI.
 
 The estimate stores billionths of a US dollar per call. Standard [GPT-4o mini](https://developers.openai.com/api/docs/models/gpt-4o-mini) input, cached input and output use $0.15, $0.075 and $0.60 per million tokens respectively. Cached tokens are a subset of input. Each non-preview [web search](https://developers.openai.com/api/docs/pricing) adds $0.01 and an assumed separate block of 8,000 input tokens. If reported input already includes that block the estimate may be high. Verify totals against provider billing before pricing the product. CoinGecko, X, unknown models and calls missing usage are counted without assigning a price. Hosting and subscriptions are excluded.
 

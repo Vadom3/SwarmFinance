@@ -6,6 +6,7 @@ import type { MarketMetrics, Source } from './models'
 export type SavedReport = {
   id: number; event_id: number | null; observed_ms: number; minutes: number
   status: 'queued' | 'running' | 'answered' | 'partial' | 'failed'
+  error_code?: 'budget'
   searched?: boolean
   analysis?: string[]
   peers?: { coin_id: string; symbol: string; source: string; change_pct: number }[]

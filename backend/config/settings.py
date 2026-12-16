@@ -21,6 +21,9 @@ CSRF_COOKIE_SECURE = not DEBUG
 SECURE_SSL_REDIRECT = not DEBUG
 ROOT_URLCONF = "config.urls"
 WSGI_APPLICATION = "config.wsgi.application"
+RESEARCH_DAILY_CENTS = int(os.getenv("RESEARCH_DAILY_CENTS", "75"))
+RESEARCH_TOTAL_CENTS = int(os.getenv("RESEARCH_TOTAL_CENTS", "525"))
+RESEARCH_MEMBER_RUNS = int(os.getenv("RESEARCH_MEMBER_RUNS", "25"))
 
 INSTALLED_APPS = [
     "django.contrib.admin",

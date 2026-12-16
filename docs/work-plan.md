@@ -31,7 +31,7 @@ Live CoinGecko checks returned one-day charts and pool data for BONK and WIF and
 
 On 2026-12-15, PythonAnywhere staging completed SQLite migrations and static collection. After verifying the WSGI backup, we switched the domain to SwarmFinance. The live HTTPS site rendered the React sign-in page and `/api/auth/session/` returned an anonymous session with a CSRF token. HTTPS enforcement is enabled. HSTS covers the exact host without preload.
 
-One Always-on task answered a queued clarification. Hosted provider access is restricted to one verified account. A separate account received HTTP 403 for chat, charts and monitoring. CoinGecko SOL market and Solana pool checks passed, and OpenAI listed the configured model. The live Charts page displayed rolling summaries for SOL, BONK and WIF. Automatic AI investigations remain disabled. Paid generation and web search still require live verification.
+One Always-on task answered a queued clarification. The [hackathon configuration](deployment.md#hosted-research-access) opens research to active accounts with a shared budget. CoinGecko SOL market and Solana pool checks passed, and OpenAI listed the configured model. The live Charts page displayed rolling summaries for SOL, BONK and WIF. Automatic AI investigations remain disabled. Paid generation and web search still require live verification.
 
 ### Reading the Charts monitor
 
@@ -79,4 +79,4 @@ Step 8 is implemented locally. [Queue tests](../backend/research/test_attempts.p
 
 - Trial settings for SOL, BONK and WIF use one poll per minute, a 3% threshold and 15-minute same-direction suppression. The measurement window is fixed at 15 minutes. Confirm these settings and the spending ceiling before unattended activation.
 - Keep unattended paid research off until the owner approves those settings. Test the budget stop before enabling it. Manual research remains available. Record a blocked activation as pending for MVP-10.
-- Profile estimates show provider costs for information only. This release has no checkout, paid plans or credit purchases. Revisit pricing and customer-provided keys after measuring usage.
+- Profile estimates show provider costs for information only. This release has no checkout, paid plans or credit purchases. The planned Free and Pro tiers are described in the [product concept](../PRODUCT_CONCEPT.md). Set prices and allowances after measuring usage.

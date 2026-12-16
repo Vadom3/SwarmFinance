@@ -19,7 +19,7 @@ from .detection import monitoring_status
 from .investigations import explicit_empty, investigate, market_summary, news_context, present, search_result
 from .market import MARKET_GUIDANCE, pool_snapshot, risk, verified_percentages
 from .models import ChartReport, MonitoringPolicy, PriceSubscription, SolanaAsset
-from .usage import measure, record
+from .usage import measure, record, reserve
 from .providers import COINGECKO, ProviderConfig
 from .search import cited_text, search_options
 from .transport import ProviderError, request_json
@@ -278,6 +278,8 @@ def run_chart():
     with measure(None if report.automatic else report.requested_by_id,
                  "monitoring" if report.automatic else "charts", report.pk):
         try:
+            if not reserve():
+                raise ProviderError("budget")
             if report.event_id:
                 findings = investigate(report)
                 answer = " ".join(item["text"]["en"] for item in findings) or "No dated catalyst confirmed."

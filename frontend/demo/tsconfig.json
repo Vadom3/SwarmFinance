@@ -1,0 +1,4 @@
+{
+  "extends": "../tsconfig.json",
+  "include": ["*.tsx", "timeline.ts", "playback.ts", "replayAttempt.ts"]
+}

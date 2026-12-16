@@ -1,0 +1,108 @@
+.tablet-rig {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 63% 46%, #377aae36, transparent 56%);
+}
+.tablet-body {
+  position: absolute;
+  transform-style: preserve-3d;
+  --depth: 30px;
+}
+.tablet-back, .tablet-front, .tablet-reflection {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+.tablet-back {
+  background: #394753;
+  transform: translateZ(calc(-1 * var(--depth)));
+  box-shadow: -16px 27px 48px #01081799, 2px 50px 90px #0007198c;
+}
+.tablet-body .edge {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: var(--depth);
+  transform-origin: 0 0;
+  box-shadow: inset 0 2px 1px #effaffad, inset 0 -3px 4px #071525a8;
+}
+.edge-top, .edge-right { background: linear-gradient(90deg, #a4b9c9, #454b54 44%, #aeb8bf); }
+.edge-bottom { background: linear-gradient(90deg, #354052, #8699a2 22%, #1b2533 70%, #6a737c); }
+.edge-left {
+  background: linear-gradient(90deg, #555f6b, #b8c5ce 18%, #6a7884 40%, #818f9b 78%, #c3d6e0);
+}
+.edge-left::before, .edge-left::after {
+  content: '';
+  position: absolute;
+  top: 9px;
+  height: 11px;
+  width: 140px;
+  background: radial-gradient(circle, #070e17 38%, #344253 50%, #ced8de 58%, transparent 65%) center / 14px 11px;
+}
+.edge-left::before { left: 63px; }
+.edge-left::after { right: 147px; }
+.tablet-keys {
+  position: absolute;
+  inset: 0;
+  transform: translateZ(-12px);
+}
+.tablet-keys i {
+  position: absolute;
+  top: -6px;
+  left: 148px;
+  width: 82px;
+  height: 9px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, #62717e, #dcecf6 5%, #98acbb 25%, #8195a3 96%, #374552);
+  box-shadow: inset 0 2px 1px #f4fbffbd, 0 0 2px #030817;
+}
+.tablet-keys i:nth-child(2) { left: 244px; }
+.tablet-keys i:last-child { transform: rotate(-90deg); left: -42px; top: 145px; }
+.tablet-front {
+  background: linear-gradient(114deg, #f8ffff, #8399a2 6%, #415567 20%, #c5dbe8 34%, #748998 56%, #f8ffff 77%, #51616e 95%, #d7efff);
+  box-shadow: inset 0 0 1px 2px #eef9ff9c;
+}
+.tablet-front::before {
+  content: '';
+  position: absolute;
+  inset: 5px;
+  border-radius: 63px;
+  background: linear-gradient(120deg, #191f29, #06090d 22%, #101318 49%, #05080b 64%, #0c0f13);
+  border: 2px solid #020409;
+  box-shadow: inset 0 1px 2px 1px #ffffff38, 0 0 3px 1px #273342;
+}
+.tablet-camera {
+  position: absolute;
+  left: 50%;
+  top: 13px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 38% 36%, #9bbedf 2%, #19366c 14%, #050815 34%, #30455f 50%, #010305 64%);
+  box-shadow: 0 0 0 2px #020508, 0 0 1px 3px #34414d;
+}
+.tablet-camera::after {
+  content: '';
+  position: absolute;
+  left: 35px;
+  top: 5px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #1a2029;
+  box-shadow: 0 0 0 2px #05090b;
+}
+.tablet-display {
+  position: absolute;
+  inset: 38px;
+  overflow: hidden;
+  border-radius: 30px;
+  background: #071528;
+  box-shadow: 0 0 0 2px #010408, 0 0 0 3px #7390af38;
+}
+.tablet-reflection {
+  inset: 7px;
+  border-radius: 61px;
+  background: linear-gradient(116deg, transparent 29%, #def7ff0d 42%, #effcff14 48%, #effcff03 48.1%, transparent 58%) 0 0 / 220% 100%;
+  box-shadow: inset 0 1px 3px #f3fbff45;
+}

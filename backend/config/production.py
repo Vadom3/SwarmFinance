@@ -21,3 +21,6 @@ from .settings import *  # noqa: E402,F403
 ALLOWED_HOSTS = [item.strip() for item in host.split(",")]
 DATABASES["default"]["OPTIONS"] = {"timeout": 15}
 RESEARCH_OWNER_ID = int(os.getenv("RESEARCH_OWNER_ID") or "0")
+RESEARCH_ACCESS = os.getenv("RESEARCH_ACCESS", "owner")
+if RESEARCH_ACCESS not in {"owner", "members"}:
+    raise ImproperlyConfigured("RESEARCH_ACCESS must be owner or members.")

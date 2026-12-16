@@ -1,16 +1,26 @@
 # SwarmFinance demo deployment
 
-Use a dedicated PythonAnywhere web app. The hosted demo permits registration but restricts provider-backed features to one active account. Keep automatic investigations disabled with a zero daily limit. Never copy a local database or put secrets in the release.
+Use a dedicated PythonAnywhere web app. The hackathon demo lets signed-in users try the agents with server credentials. Keep automatic investigations disabled with a zero daily limit. Never copy a local database or put secrets in the release.
 
 ## Hosted research access
 
-Before provisioning keys, verify the existing account and set `RESEARCH_OWNER_ID` in the private `~/.swarmfinance/.env` to its numeric Django user ID. An absent or zero ID blocks provider access. Local development settings remain unrestricted. Recheck the ID after restoring or replacing the database.
+Set `RESEARCH_ACCESS=members` in the private `~/.swarmfinance/.env` to enable Chat, Charts and price subscriptions for every active account. Guests cannot use provider routes. Chats, profiles, usage and subscriptions stay private. All members can reuse completed chart reports. Keep both API keys on the server.
 
-Other accounts can sign in and use their profiles and history. New questions, chart reads and analyses, and enabling price monitoring return HTTP 403. The worker checks queued manual jobs again and ignores other subscriptions. A local token clarification needs no external API. Stop active jobs before changing the owner. Reload the website and restart the existing task after configuration changes.
+Member mode applies the following defaults, including to the owner.
+
+| Private setting | Default | Scope |
+| --- | ---: | --- |
+| `RESEARCH_MEMBER_RUNS` | 25 | Funded runs per account in a rolling 24 hours, across Chat and Charts |
+| `RESEARCH_DAILY_CENTS` | 75 | Estimated OpenAI cost across all accounts in a rolling 24 hours |
+| `RESEARCH_TOTAL_CENTS` | 525 | Cumulative allocation from the first member-mode run. No weekly reset |
+
+The worker reserves the maximum estimated cost before each job. A run can be declined while a small balance remains. Check the [budget rules](architecture.md#usage-accounting) and provider billing before increasing the cumulative allocation. Other apps using the key and CoinGecko credits are outside this estimate. Set either cents limit to zero to pause funded jobs.
+
+The default hosted mode is `RESEARCH_ACCESS=owner`. It allows only the active user identified by `RESEARCH_OWNER_ID` and skips member limits. Zero or an absent ID blocks provider access in this mode. Verify the ID after database restores. Local development keeps its original access settings. Drain jobs, restart the existing task and reload the website after configuration changes.
 
 ## Build and rehearse
 
-For the accounts release, back up SQLite and apply all migrations including `research.0011_chat_controls` and `workspace.0003_event_conversations` before restarting the web app and worker together. The no-cost worker check must reach `waiting_input`. An older worker can incorrectly close a clarification. Use the [release checklist](release-checks.md) for device and account verification. Keep provider access restricted and preserve existing staff permissions.
+Back up SQLite and apply all migrations including `research.0012_research_spend` and `workspace.0003_event_conversations` before restarting the web app and worker together. The no-cost worker check must reach `waiting_input`. Use the [release checklist](release-checks.md) for device and account verification. Preserve existing staff permissions.
 
 Run `npm.cmd run build` inside `frontend`. From the repository root run `.\.venv\Scripts\python.exe deploy/package.py` and `.\.venv\Scripts\python.exe deploy/verify.py`. The archive contains the Django runtime, Vite build, hosted entry point and this guide. Verification uses disposable settings and no provider calls.
 

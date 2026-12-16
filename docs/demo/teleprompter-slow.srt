@@ -1,0 +1,151 @@
+1
+00:00:00,000 --> 00:00:04,250
+Hi, I’m Vadim. I’m twelve years old.
+
+2
+00:00:04,500 --> 00:00:11,250
+I built SwarmFinance to help you understand
+why crypto prices go up or down.
+
+3
+00:00:11,500 --> 00:00:16,750
+I made it for the CoinGecko and Superteam
+Long Tail Hackathon.
+
+4
+00:00:17,000 --> 00:00:22,250
+We focus on Solana and memecoins
+like BONK and WIF.
+
+5
+00:00:22,500 --> 00:00:27,750
+The CoinGecko API gives us price history
+and trading volume.
+
+6
+00:00:28,000 --> 00:00:31,750
+We also check liquidity in Solana pools.
+
+7
+00:00:32,000 --> 00:00:37,250
+When you ask a question,
+two AI agents work together.
+
+8
+00:00:37,500 --> 00:00:42,750
+One checks the news while the other
+looks at market data.
+
+9
+00:00:43,000 --> 00:00:47,250
+A separate agent watches for sudden price moves.
+
+10
+00:00:47,500 --> 00:00:51,750
+In chat, the Coordinator combines both reports.
+
+11
+00:00:52,000 --> 00:00:57,750
+Remember that big drop in Solana?
+Let’s find out what happened.
+
+12
+00:00:58,000 --> 00:01:02,750
+I’ll ask why SOL fell on December fourth.
+
+13
+00:01:03,000 --> 00:01:07,750
+I hit send, and the team gets to work.
+
+14
+00:01:08,000 --> 00:01:13,750
+Trading volume was about four times
+what it was the day before.
+
+15
+00:01:14,000 --> 00:01:18,750
+People were worried about the safety
+of their wallets.
+
+16
+00:01:19,000 --> 00:01:26,750
+The Coordinator explains how fear may have led
+to more selling. No hack was confirmed.
+
+17
+00:01:27,000 --> 00:01:31,750
+Now let’s open Charts and pick Solana.
+
+18
+00:01:32,000 --> 00:01:36,750
+The app gets its price data from CoinGecko.
+
+19
+00:01:37,000 --> 00:01:42,250
+When prices move sharply,
+the agent can check for news.
+
+20
+00:01:42,500 --> 00:01:47,750
+I click this marker to see what it found.
+
+21
+00:01:48,000 --> 00:01:54,750
+Here’s a story about wallet security.
+It came out before the drop.
+
+22
+00:01:55,000 --> 00:02:02,750
+I can read the analysis and open the original article.
+Everything I need is in one place.
+
+23
+00:02:03,000 --> 00:02:08,750
+I can even ask,
+“How soon after the news did SOL fall?”
+
+24
+00:02:09,000 --> 00:02:14,750
+Eleven minutes later.
+That’s a clue, but it doesn’t prove the cause.
+
+25
+00:02:15,000 --> 00:02:18,750
+News moves fast. I check before I act.
+
+26
+00:02:19,000 --> 00:02:25,750
+I plan to offer charts and basic research for free.
+
+27
+00:02:26,000 --> 00:02:31,750
+A paid Pro plan would add more research
+and ongoing monitoring.
+
+28
+00:02:32,000 --> 00:02:37,750
+I won five hundred dollars pitching my startup,
+Swarm Control.
+
+29
+00:02:38,000 --> 00:02:41,750
+It brings different AI teams together.
+
+30
+00:02:42,000 --> 00:02:47,750
+My next step is to make SwarmFinance
+its crypto research team.
+
+31
+00:02:48,000 --> 00:02:53,250
+I recorded the whole build live.
+It’s all on X.
+
+32
+00:02:53,500 --> 00:02:57,750
+I’d love your feedback.
+Let’s build something together.
+
+33
+00:02:58,000 --> 00:02:59,750
+Thanks for watching!

@@ -1,0 +1,54 @@
+.team-copy {
+  position: absolute;
+  left: 80px;
+  top: 202px;
+  width: 442px;
+}
+.team-copy .kicker { font-size: 23px; letter-spacing: 3px; }
+.team-copy h1 {
+  margin: 26px 0 46px;
+  font-size: 61px;
+  letter-spacing: -3.2px;
+  line-height: 1.12;
+  white-space: nowrap;
+}
+.team-flow { text-align: center; }
+.specialists { display: grid; grid-template-columns: 210px 210px; justify-content: space-between; }
+.team-flow strong { display: block; font-size: 27px; letter-spacing: -.8px; font-weight: 600; margin-top: 9px; }
+.portrait {
+  position: relative;
+  margin: auto;
+  width: 106px;
+  height: 106px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px #38526a;
+}
+.portrait[data-active=true], .portrait[data-done=true] { box-shadow: 0 0 0 3px var(--mint), 0 0 35px #58e3b133; }
+.portrait .robot {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: url('../src/robots.png') no-repeat;
+  background-size: 200% 200%;
+}
+.portrait b {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  right: -3px;
+  bottom: -3px;
+  border-radius: 50%;
+  background: var(--mint);
+  color: #042429;
+  box-shadow: 0 0 0 4px #081c2e;
+}
+.convergence { display: block; margin-top: 9px; height: 74px; }
+.team-flow > .portrait { width: 108px; height: 108px; }
+.team-flow > .portrait[data-active=true] + strong,
+.team-flow > .portrait[data-done=true] + strong { color: var(--mint); }
+.case-result strong { color: #ff898f; font-size: 57px; letter-spacing: -2px }
+.case-result p { font-size: 39px; line-height: 1.2; margin: 15px 0 }
+.case-result small { display: block; font-size: 27px; color: #b4cde1; margin-bottom: 48px }

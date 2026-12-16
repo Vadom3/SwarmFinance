@@ -1,0 +1,101 @@
+.intro-scene, .intro-hook, .intro-to-chat {
+  position: absolute;
+  inset: 0;
+}
+.intro-scene {
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  background: radial-gradient(ellipse at 68% 32%, #0c3045, transparent 62%),
+    radial-gradient(ellipse at 94% 91%, #161a42, transparent 55%), #061427;
+  color: #f7fbff;
+}
+.intro-scene .wordmark {
+  position: absolute;
+  top: 72px;
+  left: 92px;
+  font-size: 41px;
+  letter-spacing: -1.6px;
+  z-index: 1;
+}
+.intro-scene em { font-style: normal; color: var(--mint); }
+.sol-art {
+  position: absolute;
+  left: 672px;
+  top: 20px;
+  width: 1240px;
+  mask-image: radial-gradient(ellipse, black 62%, transparent 76%);
+}
+.sol-art img { width: 100%; }
+.intro-content, .creator { position: absolute; top: 263px; left: 92px; }
+.kicker {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  color: #99c3cf;
+  font-size: 26px;
+  font-weight: 600;
+  letter-spacing: 4px;
+  text-transform: uppercase;
+}
+.kicker b { width: 58px; height: 4px; background: var(--mint); }
+.intro-scene h1 {
+  margin: 34px 0 56px;
+  font-size: 154px;
+  font-weight: 700;
+  letter-spacing: -8px;
+  line-height: .96;
+}
+.open-chat {
+  width: max-content;
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  padding: 22px 33px;
+  border-radius: 21px;
+  background: var(--mint);
+  color: #052023;
+  box-shadow: 0 8px 55px #4de8ba15;
+  font-size: 36px;
+  font-weight: 650;
+  letter-spacing: -1px;
+}
+.snapshot {
+  position: absolute;
+  left: 788px;
+  width: 1010px;
+  bottom: 102px;
+  padding: 40px 49px 35px;
+  background: linear-gradient(110deg, #10293efc, #0d1d35fa);
+  border: 2px solid #335569;
+  border-radius: 35px;
+  box-shadow: 0 44px 120px -10px #02081596;
+}
+.snapshot-top, .snapshot-bottom { display: flex; align-items: center; justify-content: space-between; }
+.snapshot-top { line-height: 1.1; }
+.snapshot-top strong { font-size: 57px; letter-spacing: -2px; }
+.snapshot-top strong span { color: #9ab2c6; font-weight: 500; }
+.snapshot-top strong + strong {
+  display: flex;
+  align-items: center;
+  font-size: 82px;
+  color: #ff898f;
+  letter-spacing: -3px;
+}
+.snapshot-bottom {
+  color: #c1d4e4;
+  font-size: 30px;
+  border-top: 2px solid #2a4357;
+  margin-top: 30px;
+  padding-top: 24px;
+}
+.intro-content h1 { font-size: 124px; line-height: 1.18; letter-spacing: -6px; }
+.intro-to-chat .creator { top: 208px; }
+.creator h1 { font-size: 113px; letter-spacing: -6px; margin: 35px 0 28px; }
+.creator p { margin: 0; font-size: 52px; line-height: 1.2; letter-spacing: -2px; font-weight: 500; }
+.hackathon {
+  margin-top: 60px;
+  padding-top: 30px;
+  border-top: 2px solid #254052;
+  font-size: 35px;
+  font-weight: 650;
+}
+.hackathon span { font-size: 33px; color: #aec8d7; font-weight: 400; }

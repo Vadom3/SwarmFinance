@@ -20,7 +20,8 @@ export function SourceMark({ report }: Pick<Props, 'report'>) {
   </>
 }
 
-export function ReportProgress({ status, monitoring, t }: {
+export function ReportProgress({ status, errorCode, monitoring, t }: {
+  errorCode?: SavedReport['error_code']
   status?: SavedReport['status']; monitoring: ChartData['monitoring']; t: Labels
 }) {
   const feed = monitoring?.state !== 'off' ? monitoring : undefined
@@ -30,7 +31,7 @@ export function ReportProgress({ status, monitoring, t }: {
   const detail = feed ? feedLabel + ' · ' + period + ' · ±' + feed.threshold_pct + '%' : feedLabel
   const coverage = feed ? Math.floor(100 * feed.covered_seconds / feed.window_seconds) : 0
   const [value, label] = status === 'partial' ? [0, t.partialReport] :
-    status === 'answered' ? [100, t.readyReport] : status === 'failed' ? [0, t.analysisError] :
+    status === 'answered' ? [100, t.readyReport] : status === 'failed' ? [0, errorCode === 'budget' ? t.budgetLimit : t.analysisError] :
     status === 'running' ? [55, t.analyzing] : status === 'queued' ? [10, t.waiting] : [coverage, feedLabel]
   const center = status ? undefined : !feed ? '—' :
     feed.state === 'watching' ? period : undefined
@@ -59,7 +60,8 @@ export function ReportList({ reports, t, open }: {
       <span>{r.event_id ? t.detected : t.ranges.split(',')[[15, 60, 1440].indexOf(r.minutes)]}
         <small>{date(r.observed_ms)}</small>{r.status === 'partial' && <small>{t.partialReport}</small>}</span>
       {r.evidence ? <b>{percent(r.evidence.change_pct)}</b> :
-        <small>{r.status === 'failed' ? t.analysisError : r.status === 'running' ? t.analyzing : t.waiting}</small>}
+        <small>{r.error_code === 'budget' ? t.budgetLimit : r.status === 'failed' ? t.analysisError :
+          r.status === 'running' ? t.analyzing : t.waiting}</small>}
       {r.evidence && <ChevronRight size={16}/>}
     </Button></Fragment>)}
   </section>

@@ -1,3 +1,5 @@
+from secrets import token_urlsafe
+
 from django.contrib.auth import get_user_model
 from rest_framework.test import APIClient, APITestCase
 
@@ -69,7 +71,8 @@ class WorkspaceTests(APITestCase):
             self.assertEqual(self.client.patch("/api/profile/", patch, format="json").status_code, 400)
 
     def test_password_change(self):
-        values = {"old_password": "wrong", "new_password1": "Strong-49281", "new_password2": "Strong-49281"}
+        new_password = token_urlsafe(24)
+        values = {"old_password": "wrong", "new_password1": new_password, "new_password2": new_password}
         path = "/api/profile/password/"
         self.assertEqual(self.client.post(path, values, format="json").status_code, 400)
         values["old_password"] = "old-Pass-921"

@@ -100,6 +100,7 @@ function MarketWindow({ t, asset, color, minutes, token, analyst, onDraft, feed,
   const completed = live && history.find(r => r.event_id && r.evidence &&
     (r.status === 'answered' || r.status === 'partial'))
   const shown = completed && !current && (!report || completed.observed_ms > report.observed_ms) ? completed : report
+  const progress = job ?? shown ?? (live && history[0]?.event_id ? history[0] : undefined)
   const markers = history.filter(r => live && r.event_id && (r.status === 'answered' || r.status === 'partial') &&
     r.observed_ms >= s.start_ms && r.observed_ms <= s.end_ms).map(r => ({
     label: t.detected + ' · ' + time(r.observed_ms) + ' · ' + (r.status === 'partial'
@@ -133,8 +134,8 @@ function MarketWindow({ t, asset, color, minutes, token, analyst, onDraft, feed,
       <strong>{analyst}</strong>
       <div role="status">
         <ReportProgress t={t} monitoring={error ? undefined : monitoring}
-          status={pending ? (report?.status === 'running' ? 'running' : 'queued') :
-            job?.status ?? shown?.status ?? (live && history[0]?.event_id ? history[0].status : undefined)} />
+          errorCode={progress?.error_code}
+          status={pending ? (report?.status === 'running' ? 'running' : 'queued') : progress?.status} />
         {!error && <FeedReading t={t} symbol={asset.symbol} monitoring={monitoring}/>}
         {!pending && shown && (shown.evidence || shown.answer) && <>
           <strong>{shown.event_id ? t.detected : t.ranges.split(',')[windows.indexOf(shown.minutes)]}</strong>

@@ -1,0 +1,107 @@
+/* Keep the product at a desktop viewport as the recording canvas scales. */
+:host {
+  background: #071528;
+  display: block;
+  width: 1260px;
+  height: 900px;
+  overflow: hidden;
+  border-radius: 24px;
+  isolation: isolate;
+  pointer-events: none;
+}
+.desk {
+  transform: translateY(var(--scroll));
+  height: 100%;
+  min-height: 0;
+  background: #071528;
+  color: #f5f9ff;
+  font: 18px/1.4 "Segoe UI", system-ui, sans-serif;
+  letter-spacing: normal;
+  text-align: left;
+}
+.desk header > div, .desk main { width: 1184px; }
+.desk header > div { flex-direction: row; padding: 16px 0; }
+.desk nav { position: static; width: auto; gap: 8px; padding: 0; border: 0; }
+.desk nav button { flex: none; font-size: 18px; padding: 0 18px; }
+.brand, .mark { display: flex; }
+.brand { align-items: center; gap: 12px; font-size: 25px; }
+.mark { align-items: end; gap: 4px; }
+.desk main { padding: 22px 0 0; }
+.desk .conversation { height: calc(362px + var(--log-space)); }
+.toolbar h1 { position: static; width: auto; height: auto; clip-path: none; }
+.toolbar button, .agents .direct { font-size: 16px; }
+.composer textarea { font-size: 18px; }
+.composer + small, .search-mode label { font-size: 15px; }
+.desk h2 { font-size: 22px; margin: 22px 0 14px; }
+.desk .agents { display: grid; height: 347px; padding: 0; overflow: visible; }
+.agents .robot { width: 104px; margin-top: -12px; }
+.agents .status { font-size: 14px; }
+.agents h3 { font-size: 20px; }
+.agents strong, .agents p { font-size: 16px; }
+
+/* A replayed focus indicator must also pause and seek with the demo clock. */
+.desk[data-focused=true] .composer {
+  position: relative;
+  border-color: var(--mint);
+  box-shadow: 0 0 0 3px #59e3ae2e, 0 0 30px #59e3ae15;
+}
+.desk[data-focused=true] .composer textarea,
+.desk[data-focused=true] .composer::after {
+  font: 24px/1.35 "Segoe UI", system-ui, sans-serif;
+}
+.desk[data-focused=true] .composer::after {
+  content: var(--typed);
+  position: absolute;
+  left: 111px;
+  white-space: pre;
+  color: transparent;
+  border-right: 2px solid var(--mint);
+}
+.desk[data-auto=true] .search-mode select {
+  border-color: var(--mint);
+  box-shadow: 0 0 0 5px #59e3ae30;
+}
+.desk .messages article { max-width: 850px; font-size: 23px; }
+.desk .messages strong { font-size: 18px; }
+.desk .messages .research-status[role=status] { font-size: 18px; }
+.desk[data-emphasis=plan] .research-status:not([role]),
+.desk[data-emphasis=answer] .agent-answer:last-child,
+.desk[data-emphasis=combining] .research-status[role=status],
+.desk[data-emphasis=parallel] .agents article:is(:nth-child(2), :nth-child(3)) {
+  outline: 3px solid #58e3b1;
+  outline-offset: 2px;
+  box-shadow: 0 0 26px #58e3b133;
+}
+.desk[data-emphasis=parallel] .agents article:is(:nth-child(2), :nth-child(3)) .status {
+  font-size: 16px;
+  color: #77f4c8;
+  font-weight: 600;
+}
+.desk .messages .agent-answer {
+  max-width: 962px;
+  padding: 10px 16px;
+  font-size: 22px;
+}
+.desk .messages:has(.agent-answer) .replyActions { margin-top: 5px; }
+.desk .messages:has(.agent-answer) .replyActions button { min-height: 28px; }
+.desk .agent-answer .sources {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+  margin: 6px 0 0;
+  align-items: center;
+}
+.desk .agent-answer .sources > strong { display: none; }
+.desk .agent-answer .sources a { padding: 5px 10px; margin: 0; font-size: 17px; }
+.desk .agent-answer .sources span { font-size: 15px; margin: 0; }
+.desk[data-emphasis=combining] .messages {
+  mask-image: linear-gradient(transparent 8%, black 11%);
+}
+.desk[data-emphasis=answer] .messages {
+  mask-image: linear-gradient(transparent, black 4%);
+}
+.desk[data-emphasis=answer] .agent-answer:last-child {
+  font-size: 26px;
+  padding: 18px 20px;
+}
+.desk[data-emphasis=answer] .agent-answer:last-child .sources { margin-top: 12px; }

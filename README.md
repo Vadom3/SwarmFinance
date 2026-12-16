@@ -2,11 +2,33 @@
 
 SwarmFinance is a multi-agent AI research platform for the CoinGecko and Superteam Long Tail Hackathon. One responsive website lets users research and compare Solana tokens and memecoins in chat, then explore news and price movements on Charts.
 
-The local build supports accounts, private chat history, agent selection, and a workspace in English, Ukrainian, and Polish. Try **Analyze SOL and check the latest Solana news** in Chat. The Market Analyst and Researcher share timestamped CoinGecko observations for supported Solana assets. The Coordinator combines measured changes with available event evidence.
+Sign in to try the hosted hackathon agents without providing API keys. Each account can start up to 25 funded runs per rolling day, subject to the [shared demo budget](docs/deployment.md#hosted-research-access). Saved results remain available when a limit is reached.
+
+## How CoinGecko API is used
+
+Try **How did $BONK move over the last 24 hours? Check the news.** in Chat. The backend retrieves [USD price samples, market cap and 24-hour volume](https://docs.coingecko.com/reference/coins-id-market-chart). It calculates returns, realized volatility and maximum drawdown from those samples. The Market Analyst interprets the figures while the Researcher checks public sources when web search is enabled. The Coordinator summarizes the available evidence. Web search is separate from CoinGecko.
+
+The [price monitor](backend/research/detection.py) polls `/simple/price` for listed assets when enabled and subscribed. The hosted demo has paid automatic investigations disabled. Use **Analyze now** to request a chart report.
+
+## How Solana is used
+
+Try **Compare $BONK and $WIF over the last 24 hours by liquidity and volatility.** The backend maps supported tokens to Solana mint addresses and queries [CoinGecko Onchain](https://docs.coingecko.com/reference/top-pools-contract-address) for pools on the Solana network. When available, it selects one eligible pool per asset and shows its USD reserves, rolling volume and swap counts. SOL uses wrapped SOL for this pool lookup. These figures describe a single pool. Market prices and 24-hour trading volume come from CoinGecko's coin-level data.
+
+An optional wallet connection shares a public Solana address. The app does not sign transactions, move funds or verify wallet ownership.
+
+### Example from saved reports
+
+Between 22:30 and 22:35 UTC on 14 December 2026, the sampled USD prices of [SOL](https://www.coingecko.com/en/coins/solana) and [BONK](https://www.coingecko.com/en/coins/bonk) fell 1.361% and 1.689% respectively. The search found no dated source that explained the move. These original screenshots show local time (UTC+1). The reports have different end times, so only the five-minute step is compared. Price data by [CoinGecko](https://www.coingecko.com/).
+
+| SOL and its comparison with BONK | BONK and the evidence gap |
+| --- | --- |
+| [![Saved SOL report and same-interval BONK move](docs/sol-report.png)](docs/sol-report.png) | [![Saved BONK report with the cause marked unverified](docs/bonk-report.png)](docs/bonk-report.png) |
+
+### Investigate a move
 
 To investigate a marker, open its pulse icon and draft a question in Chat. Send the draft with **Auto** or **Web** to search for dated events. The server checks both UTC timestamps against the selected window and recalculates the move. The report separates the marked step, subsequent movement and overall return. A matching headline alone cannot establish cause.
 
-Open **Charts** for CoinGecko USD prices of SOL, BONK and WIF. Choose 15 minutes, one hour or one day. The pulse icon marks the largest percentage move between adjacent samples. Select **Analyze now** to queue one billable Price Movement Analyst report with one web search for possible causes of the largest step. Opening a chart alone does not call OpenAI. Reports for the same observation, range, asset and language are shared. Check the report timestamp before comparing it with newer prices. See the [MVP work plan](docs/work-plan.md).
+Open **Charts** for CoinGecko USD prices of SOL, BONK and WIF. Choose 15 minutes, one hour or one day. The pulse icon marks the largest absolute percentage move between adjacent samples. **Analyze now** requests a Price Movement Analyst report with a web search for possible causes. Opening a chart alone does not call OpenAI. Reports for the same observation, range, asset and language are shared. Check the report timestamp before comparing it with newer prices. See the [MVP work plan](docs/work-plan.md).
 
 Charts and detailed Chat answers show realized volatility, maximum drawdown and a single Solana pool when available. Open the pair link to check the pool on GeckoTerminal. Liquidity is the reserve value at retrieval. Volume and swap counts cover the selected rolling period. A dash means unavailable. The 24-hour price change stays independent of the selected period. See [market evidence](docs/architecture.md#market-evidence).
 
@@ -27,7 +49,7 @@ In **Django Admin → Research → Solana assets**, search for a token, verify i
 
 Sign in with a username and password. Under **Profile → Solana wallet**, choose **Connect · MetaMask** or another detected wallet. With MetaMask installed in the browser, approve the connection there. Otherwise, scan the desktop QR code in MetaMask Mobile. On a phone, use **Open MetaMask** if the app does not open automatically. Approve address sharing and check the Solana address in Profile.
 
-**Disconnect** ends the connection. Reloading or signing out clears the app's local address. The wallet or SDK may retain site permissions. The app requests no signatures or transfers. Wallet use is optional.
+Profile keeps the public address across reloads and sign-ins. A saved address can appear while the wallet is offline. **Disconnect** or **Remove saved address** clears it from Profile. The wallet or SDK may retain site permissions. See [wallet verification status](docs/release-checks.md) for what has been tested.
 
 In **Django Admin → Research**, inspect Attempts and Chart reports for task status and error codes. To request a paid manual report, select one active listed Solana asset and choose the 15-minute analysis action. The action requires asset change and chart report add permissions plus provider access. Existing reports for the same observation and language are reused.
 
@@ -105,7 +127,7 @@ With SOL, BONK and WIF together, the feed uses at most 1,440 CoinGecko requests 
 
 ### Compare and discover tokens
 
-Ask **Compare BONK and WIF over 1 hour by liquidity** or **Find five promising Solana meme coins**. Use `$` for ambiguous symbols. Named comparisons include assets outside Charts. Without names, discovery selects up to five active catalog matches by 24-hour volume from the first 100 category results. The general category can include stablecoins and wrapped assets.
+Ask **Compare BONK and WIF over 1 hour by liquidity** or **Find five meme coins by volume**. Use `$` for ambiguous symbols. Named comparisons include assets outside Charts. Without names, discovery selects up to five active catalog matches by 24-hour volume from the first 100 [CoinGecko category results](https://docs.coingecko.com/reference/coins-markets). The general Solana category can include stablecoins and wrapped assets.
 
 The table shows measured windows, sources, prices, returns, volume, capitalization, pool liquidity and risk. Arrows mark ranked columns and preferred directions. A dash means unavailable. A leader describes only this sample and cannot predict returns. [Ranking details](docs/architecture.md#comparison-and-discovery)
 
@@ -174,6 +196,7 @@ npm.cmd run build
 | [UI design references](docs/design-references.md) | Mobile screens, chart markers, component palette, and open design choices |
 | [MVP requirements](docs/requirements.md) | Required behavior and how to verify it |
 | [MVP work plan](docs/work-plan.md) | Delivery milestones and acceptance checks |
+| [Three-minute demo](docs/demo-plan.md) | Run Demo Studio with `npm run demo` in `frontend`. Rehearse the SOL question, parallel research and sourced answer in a separate audience window. |
 | [Release checks](docs/release-checks.md) | Local coverage and outstanding hosted checks for all 37 requirements |
 | [Account, workspace and research API](docs/openapi.yaml) | Authentication, sessions, profile settings, chats, messages and plan status |
 | [Pre-development decision plan](docs/development-roadmap.md) | Open questions, discussion order, and readiness to start coding |
