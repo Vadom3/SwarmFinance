@@ -3,6 +3,7 @@ import { ChartSpline, MessageSquare, UserRound } from 'lucide-react'
 import type { Labels, Tab } from './models'
 import { Robot } from './ui/identity'
 import { Button } from './ui/controls'
+import { DemoLink } from './ui/DemoLink'
 
 type Props = {
   logo: ReactNode
@@ -19,5 +20,6 @@ export function Navigation({ logo, active, t, avatar, busy, onNavigate }: Props)
       <Button key={key} aria-current={active === key ? 'page' : undefined} disabled={busy} onClick={() => onNavigate(key)}>
         {key === 'profile' && avatar ? <Robot index={avatar - 1} /> : <Icon size={18} />}{t[key]}
       </Button>)}</nav>
+    <DemoLink label={t.watchDemo} />
   </div></header>
 }

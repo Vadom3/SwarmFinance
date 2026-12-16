@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { ArrowRight, Eye, EyeOff, KeyRound, UserRound } from 'lucide-react'
 import { Brand } from './ui/identity'
+import { DemoLink } from './ui/DemoLink'
 import { Button, Field, IconButton } from './ui/controls'
 import { Alert } from './ui/Feedback'
 
@@ -16,6 +17,7 @@ export function AuthScreen({ busy, error, clearError, submit }: Props) {
   const [visible, setVisible] = useState(false)
 
   return <main className="auth">
+    <DemoLink />
     <aside className="art">
       <Brand />
       <p>Solana market<br />research<span>.</span></p>

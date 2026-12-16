@@ -32,13 +32,42 @@ for (const language of ['en', 'uk', 'pl'] as const) test('demo limits in chat an
   })
   await page.goto('https://demo.invalid/')
   const click = (name: string) => page.getByRole('button', { name, exact: true }).click()
+  const demo = page.getByRole('link', { name: t.watchDemo })
+  await expect(demo).toHaveAttribute('href', '/demo/')
+  await expect(demo).toHaveAttribute('target', '_blank')
+  for (const width of [320, 391, 641, 821, 1440, 360]) {
+    await page.setViewportSize({ width, height: 800 })
+    await expect(demo).toBeInViewport({ ratio: 1 })
+    expect(await page.locator('header').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
+  }
   await click(t.history)
   await click(chat.title)
   await expect(page.getByRole('log')).toContainText(t.budgetLimit)
   await click(t.charts)
   await expect(page.locator('.reportProgress')).toContainText(t.budgetLimit)
   await expect(page.locator('.reportList')).toContainText(t.budgetLimit)
+  await page.mouse.wheel(0, 1200)
+  await expect(demo).toBeInViewport()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360)
+  await click(t.profile)
+  await expect(demo).toBeInViewport()
+})
+
+test('guests can watch the demo from either auth form', async ({ page }) => {
+  await page.route('**/*', route => {
+    const path = new URL(route.request().url()).pathname
+    if (path === '/api/auth/session/') return route.fulfill({ json: { username: null, csrfToken: 'test' } })
+    if (path.endsWith('.mp4')) return route.abort()
+    return route.fulfill({ path: resolve('dist', path === '/' ? 'index.html' : path.slice(1)) })
+  })
+  await page.goto('https://demo.invalid/')
+  await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible()
+  const demo = page.getByRole('link', { name: 'Watch demo' })
+  await expect(demo).toBeInViewport()
+  await page.locator('.switch button').click()
+  await expect(demo).toHaveAttribute('href', '/demo/')
+  await page.setViewportSize({ width: 1440, height: 800 })
+  await expect(demo).toBeInViewport()
 })
 
 test('clarify, stop, retry and copy on a phone', async ({ page }) => {
